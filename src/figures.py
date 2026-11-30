@@ -300,7 +300,7 @@ def ml_performance() -> None:
         ax.grid(axis="y", visible=False)
         ax.set_xlabel("Test ülkelerinde R²")
         ax.xaxis.set_major_formatter(TICK_FORMAT)
-    fig.suptitle("Gözlenmiş dönemlerde tahmin başarısı · Birleşik R² ve katlar arası std. sapma",
+    fig.suptitle("Test ülkelerinde tahmin başarısı · Birleşik R² ve katlar arası std. sapma",
                  fontsize=15, fontweight="bold", x=0.01, ha="left")
     fig.tight_layout()
     save(fig, "09_ml_performance.png")

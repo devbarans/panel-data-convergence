@@ -277,6 +277,7 @@ XGBoost ve LightGBM'de satır ve değişken alt örnekleme oranı 0,8'dir. Kat b
 
 - **Ülke içi görev.** Üç ağaç modeli de doğrusal karşılaştırmadan daha düşük RMSE elde eder. Random Forest, RMSE'yi yaklaşık %3,3 azaltır.
 - **Düzey görevi.** Random Forest ve LightGBM, havuzlanmış EKK'den düşük RMSE elde eder. XGBoost bu görevde EKK'nin gerisinde kalır.
+- **Kat bazında karşılaştırma.** Random Forest, beş test grubunun beşinde de iki görevde doğrusal modelden yüksek R² elde eder. LightGBM bunu düzeyde 3/5, ülke içinde 5/5 grupta; XGBoost düzeyde 2/5, ülke içinde 4/5 grupta başarır.
 - Katlar arası standart sapma, performansın ülke gruplarına göre değişimini betimler. Model farkları için ayrıca bir anlamlılık testi uygulanmadı.
 
 ![Düzey ve ülke içi görevlerinde birleşik R² ve katlar arası standart sapma](docs/figures/09_ml_performance.png)

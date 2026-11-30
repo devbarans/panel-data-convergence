@@ -310,7 +310,7 @@ def main() -> None:
     }
     # Use expenditure-side GDP at chained PPPs for the opening comparison of income levels.
     raw = pd.read_csv(RAW / "pwt110.csv")
-    raw = raw[raw["countrycode"].isin(["TUR", "KOR"]) & raw["year"].isin([1973, 2023])]
+    raw = raw[raw["countrycode"].isin(["TUR", "KOR", "ARG"]) & raw["year"].isin([1973, 2023])]
     pwt11["intro"] = {f"{r.countrycode}_{r.year}": float(r.rgdpe / r.pop / 1000) for r in raw.itertuples()}
     results["pwt11"] = pwt11
     results["pwt5"], _, _ = analyse("pwt5")
