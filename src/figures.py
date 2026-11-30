@@ -253,6 +253,110 @@ def fixed_effect_distribution() -> None:
     save(fig, "08_fixed_effect_distribution.png")
 
 
+# ----------------------------------------------------------------------------
+# Machine learning figures
+# ----------------------------------------------------------------------------
+ML_TASKS = {"level": "Düzey: büyümenin kendisi", "within": "Ülke içi: ülke ortalamasından sapmalar"}
+ML_LINEAR = {"level": ("pooled_ols", "Havuzlanmış EKK"), "within": ("fe_ols", "Sabit Etkiler")}
+ML_MODELS = {"random_forest": "Random Forest", "xgboost": "XGBoost", "lightgbm": "LightGBM"}
+ML_BAR_STYLE = {
+    "linear": dict(color="white", edgecolor=BLACK, hatch="///", lw=1.4),
+    "random_forest": dict(color=BLACK, edgecolor=BLACK, lw=1.4),
+    "xgboost": dict(color=MID, edgecolor=BLACK, lw=1.4),
+    "lightgbm": dict(color=LIGHT, edgecolor=BLACK, hatch="..", lw=1.4),
+}
+ML_LINE_STYLE = {
+    "random_forest": dict(color=BLACK, lw=2.8, ls="-", marker="o", ms=6, markevery=4),
+    "xgboost": dict(color=DARK, lw=2.4, ls="--", marker="s", ms=6, markevery=4),
+    "lightgbm": dict(color=MID, lw=2.4, ls="-.", marker="^", ms=7, markevery=4, mfc="white", mew=1.8),
+}
+FEATURE_LABELS = {"ln_gdp0": "ln(Başlangıç GSYH)", "investment": "Yatırım oranı", "pop_growth": "Nüfus artışı",
+                  "ln_hc0": "ln(Beşeri sermaye)", "period": "Dönem", "landlocked": "Denize kıyısız"}
+
+
+def ml_performance() -> None:
+    """Out-of-sample R2 under country-grouped cross-validation."""
+    ml = RESULT["pwt11"]["ml"]["tasks"]
+    fig, axes = plt.subplots(1, 2, figsize=(13, 4.8), sharex=True)
+    for ax, (task, title) in zip(axes, ML_TASKS.items()):
+        linear, linear_label = ML_LINEAR[task]
+        names = [(linear, linear_label, "linear")] + [(n, label, n) for n, label in ML_MODELS.items()]
+        for i, (name, label, style) in enumerate(names):
+            p = ml[task]["performance"][name]
+            y = len(names) - 1 - i
+            ax.barh(y, p["r2"], height=0.62, **ML_BAR_STYLE[style])
+            ax.errorbar(p["r2"], y, xerr=p["r2_fold_sd"], color=BLACK, capsize=4, lw=1.4)
+            ax.text(p["r2"] + p["r2_fold_sd"] + 0.008, y, fmt(p["r2"], 3), va="center", fontsize=13,
+                    fontweight="bold")
+        ax.set_yticks(range(len(names)), [label for _, label, _ in reversed(names)])
+        ax.set_title(title, fontsize=15)
+        ax.set_xlim(0, 0.36)
+        ax.set_axisbelow(True)
+        ax.grid(axis="y", visible=False)
+        ax.set_xlabel("Test ülkelerinde R²")
+        ax.xaxis.set_major_formatter(TICK_FORMAT)
+    fig.suptitle("Görülmemiş ülkelerde tahmin başarısı (ülkeye göre gruplanmış 5 katlı çapraz doğrulama)",
+                 fontsize=15, fontweight="bold", x=0.01, ha="left")
+    fig.tight_layout()
+    save(fig, "09_ml_performance.png")
+
+
+def ml_importance() -> None:
+    """Permutation importance on the test folds: increase in RMSE when a feature is shuffled."""
+    ml = RESULT["pwt11"]["ml"]["tasks"]
+    fig, axes = plt.subplots(1, 2, figsize=(13, 5.2), gridspec_kw={"width_ratios": [1, 1]})
+    for ax, (task, title) in zip(axes, ML_TASKS.items()):
+        features = [f for f in RESULT["pwt11"]["ml"]["features"][task]]
+        order = sorted(features, key=lambda f: np.mean([ml[task]["importance"][m][f] for m in ML_MODELS]))
+        h = 0.26
+        for j, (name, label) in enumerate(ML_MODELS.items()):
+            values = [ml[task]["importance"][name][f] for f in order]
+            ax.barh(np.arange(len(order)) + (1 - j) * h, values, height=h, label=label, **ML_BAR_STYLE[name])
+        ax.set_yticks(range(len(order)), [FEATURE_LABELS[f] for f in order])
+        ax.axvline(0, color=BLACK, lw=1)
+        ax.set_axisbelow(True)
+        ax.set_title(title, fontsize=15)
+        ax.set_xlabel("RMSE artışı (yüzde puan)")
+        ax.grid(axis="y", visible=False)
+        ax.xaxis.set_major_formatter(TICK_FORMAT)
+    handles, labels = axes[0].get_legend_handles_labels()
+    fig.legend(handles, labels, loc="lower center", ncol=3, bbox_to_anchor=(0.5, -0.03))
+    fig.suptitle("Değişken önemi: değişken karıştırıldığında test hatası ne kadar artıyor?",
+                 fontsize=15, fontweight="bold", x=0.01, ha="left")
+    fig.tight_layout(rect=(0, 0.06, 1, 1))
+    save(fig, "10_ml_importance.png")
+
+
+def ml_partial_dependence() -> None:
+    """Partial dependence of growth on initial income, centred, against the linear slope."""
+    ml = RESULT["pwt11"]["ml"]["tasks"]
+    fig, axes = plt.subplots(1, 2, figsize=(13, 5.2))
+    xlabels = {"level": "ln(Başlangıç GSYH)", "within": "ln(Başlangıç GSYH) − ülke ort."}
+    for ax, (task, title) in zip(axes, ML_TASKS.items()):
+        lines = []
+        for name, label in ML_MODELS.items():
+            c = ml[task]["partial_dependence"][name]["ln_gdp0"]
+            x, y = np.array(c["x"]), np.array(c["y"])
+            ax.plot(x, y - y.mean(), label=f"{label} (eğim {fmt(c['slope'])})", **ML_LINE_STYLE[name])
+            lines.append(x)
+        x = lines[0]
+        b = ml[task]["linear_slopes"]["ln_gdp0"]
+        linear_label = ML_LINEAR[task][1]
+        ax.plot(x, b * (x - x.mean()), color=BLACK, lw=1.6, ls=":", label=f"{linear_label} (β₁ = {fmt(b)})")
+        ax.set_title(title, fontsize=15)
+        ax.set_xlabel(xlabels[task])
+        ax.set_ylabel("Tahmin edilen büyüme (merkezlenmiş)")
+        ax.legend(loc="lower left", fontsize=12)
+        comma_ticks(ax)
+    lim = max(abs(v) for a in axes for v in a.get_ylim())
+    for a in axes:
+        a.set_ylim(-lim, lim)
+    fig.suptitle("Kısmi bağımlılık: başlangıç geliri arttıkça modeller ne kadar yavaş büyüme bekliyor?",
+                 fontsize=15, fontweight="bold", x=0.01, ha="left")
+    fig.tight_layout()
+    save(fig, "11_ml_partial_dependence.png")
+
+
 def main() -> None:
     df = pd.read_csv(PROCESSED / "panel_pwt11.csv")
     turkey_korea()
@@ -263,6 +367,9 @@ def main() -> None:
     panel_length()
     turkey()
     fixed_effect_distribution()
+    ml_performance()
+    ml_importance()
+    ml_partial_dependence()
 
 
 if __name__ == "__main__":
