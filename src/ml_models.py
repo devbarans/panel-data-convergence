@@ -28,7 +28,8 @@ from models fitted on the full sample. A line fitted to each curve summarizes it
 and scale over the evaluated grid.
 
 Input : data/processed/panel_pwt11.csv, outputs/results.json
-Output: outputs/tables/ml_*.csv and an "ml" block added to outputs/results.json
+Output: outputs/tables/ml_*.csv (including the out-of-fold predictions) and an "ml" block added to
+        outputs/results.json
 """
 import json
 import time
@@ -178,6 +179,8 @@ def cross_validate(df: pd.DataFrame, task: str) -> dict:
         "importance_sd": {n: dict(zip(x.columns, np.std(v, axis=0, ddof=1).astype(float))) for n, v in importance.items()},
         "chosen_parameters_by_fold": chosen,
         "predictions": predictions,
+        "folds": folds,
+        "target": y.to_numpy(),
     }
 
 
@@ -211,7 +214,7 @@ def main() -> None:
     df = load()
     result = {"seed": SEED, "outer_folds": OUTER_FOLDS, "inner_folds": INNER_FOLDS,
               "features": TASKS, "grids": {n: g for n, (_, g) in MODELS.items()}, "tasks": {}}
-    performance_rows, importance_rows, pd_rows, parameter_rows = [], [], [], []
+    performance_rows, importance_rows, pd_rows, parameter_rows, prediction_tables = [], [], [], [], []
     turkey = df["country"] == "TUR"
 
     for task in TASKS:
@@ -223,6 +226,10 @@ def main() -> None:
             "chosen_parameters_by_fold": cv["chosen_parameters_by_fold"], **full,
             "turkey_predictions": {n: [float(v) for v in p[turkey]] for n, p in cv["predictions"].items()},
         }
+        # Out-of-fold predictions: the input of the statistical comparison in ml_inference.py
+        prediction_tables.append(pd.DataFrame({"task": task, "country": df["country"], "period": df["period"],
+                                               "fold": cv["folds"], "y": cv["target"],
+                                               **{n: v for n, v in cv["predictions"].items()}}))
         for name, p in cv["performance"].items():
             performance_rows.append({"task": task, "model": name, **{k: v for k, v in p.items() if k != "r2_folds"}})
         for name, values in cv["importance"].items():
@@ -242,6 +249,7 @@ def main() -> None:
     pd.DataFrame(importance_rows).to_csv(TABLES / "ml_importance.csv", index=False)
     pd.DataFrame(pd_rows).to_csv(TABLES / "ml_partial_dependence.csv", index=False)
     pd.DataFrame(parameter_rows).to_csv(TABLES / "ml_hyperparameters.csv", index=False)
+    pd.concat(prediction_tables).to_csv(TABLES / "ml_predictions.csv", index=False)
 
     results = json.loads(RESULTS.read_text(encoding="utf-8"))
     results["pwt11"]["ml"] = result

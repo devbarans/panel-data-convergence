@@ -282,13 +282,51 @@ XGBoost ve LightGBM'de satır ve değişken alt örnekleme oranı 0,8'dir. Kat b
 
 ![Düzey ve ülke içi görevlerinde birleşik R² ve katlar arası standart sapma](docs/figures/09_ml_performance.png)
 
-### 5.4. Değişken önemi
+### 5.4. İstatistiksel karşılaştırma
+
+Model farklarının, test ülkelerinin seçiminden doğan şansla açıklanıp açıklanamayacağı `src/ml_inference.py` ile sınanır. Girdi, ülkeler dışarıda bırakılarak üretilen test tahminleridir (`outputs/tables/ml_predictions.csv`).
+
+- **Güven aralıkları.** Ülke düzeyinde küme bootstrap: 129 ülke bütün dönemleriyle yeniden örneklenir (B = 2000). Aynı çekilişler bütün modellerde kullanıldığı için ΔR² aralıkları eşleştirilmiştir (Cameron, Gelbach ve Miller, 2008).
+- **Eşleştirilmiş test.** Kümelenmiş Diebold–Mariano testi. Her ülke için doğrusal model ile ağaç modelinin hata kareleri farkının ortalaması alınır; H₀: ortalama fark sıfır, 129 ülke üzerinden iki yönlü t testi (Diebold ve Mariano, 1995).
+- **Çoklu test.** Altı model–karşılaştırma çifti için Holm düzeltmesi (Holm, 1979).
+
+`python src/ml_inference.py` çıktısı:
+
+```text
+MAKİNE ÖĞRENMESİ · İSTATİSTİKSEL KARŞILAŞTIRMA
+Doğrulama : ülkeye göre gruplanmış 5 katlı iç içe çapraz doğrulama, N = 129 ülke, 1.290 gözlem
+Aralıklar : %95, ülke düzeyinde küme bootstrap (B = 2000)
+Test      : kümelenmiş Diebold-Mariano, H0: MSE(doğrusal) = MSE(model), Holm düzeltmesi
+
+[Düzey görevi]  karşılaştırma: Havuzlanmış EKK
+Model               RMSE  %95 GA              R²  %95 GA             ΔR²  %95 GA             DM t       p  p Holm   Kat
+-----------------------------------------------------------------------------------------------------------------------
+Havuzlanmış EKK    3.167  [2.738, 3.651]   0.116  [0.021, 0.200]       —                        —       —       —     —
+Random Forest      3.113  [2.699, 3.571]   0.146  [0.078, 0.214]  +0.030  [-0.014, +0.079]   1.27   0.205   0.820   5/5
+XGBoost            3.202  [2.792, 3.651]   0.097  [0.015, 0.173]  -0.020  [-0.086, +0.040]  -0.62   0.535   1.000   2/5
+LightGBM           3.134  [2.731, 3.585]   0.135  [0.061, 0.209]  +0.018  [-0.026, +0.066]   0.78   0.435   1.000   3/5
+
+[Ülke içi görev]  karşılaştırma: FE (ülke içi EKK)
+Model               RMSE  %95 GA              R²  %95 GA             ΔR²  %95 GA             DM t       p  p Holm   Kat
+-----------------------------------------------------------------------------------------------------------------------
+FE (ülke içi EKK)  2.715  [2.332, 3.121]   0.158  [0.094, 0.217]       —                        —       —       —     —
+Random Forest      2.625  [2.270, 2.997]   0.214  [0.161, 0.257]  +0.055  [+0.017, +0.092]   2.63   0.010   0.057   5/5
+XGBoost            2.672  [2.310, 3.053]   0.185  [0.110, 0.248]  +0.026  [-0.033, +0.075]   0.94   0.351   1.000   4/5
+LightGBM           2.645  [2.291, 3.021]   0.202  [0.146, 0.250]  +0.043  [+0.001, +0.082]   1.97   0.051   0.255   5/5
+
+p < 0,05 (düzeltmesiz)      : Random Forest (ülke içi)
+p < 0,05 (Holm düzeltmeli)  : yok
+```
+
+Random Forest ülke içi görevde R²'yi 0,055 artırır ve bootstrap güven aralığı sıfırı içermez (düzeltmesiz p = 0,010). Altı karşılaştırma için Holm düzeltmesi uygulandığında p = 0,057 olur. Kazanç beş test grubunun beşinde görülür, ancak çoklu test düzeltmesinden sonra %5 düzeyinde anlamlı değildir. Diğer karşılaştırmalarda düzeltilmiş p değerleri 0,25'in üzerindedir.
+
+### 5.5. Değişken önemi
 
 ![Permütasyon önemi](docs/figures/10_ml_importance.png)
 
 Permütasyon önemi, bir değişkenin test katındaki değerleri karıştırıldığında RMSE'nin ne kadar değiştiğini ölçer. Raporlanan değer, her test katında 20 permütasyondan elde edilen sonuçların kat ortalamasıdır. Üç ağaç modelinde de ülke içi görevde en büyük artış, **başlangıç geliri** karıştırıldığında görülür (0,67–0,90 yüzde puan).
 
-### 5.5. Başlangıç geliri ve kısmi bağımlılık
+### 5.6. Başlangıç geliri ve kısmi bağımlılık
 
 ![Başlangıç gelirinin kısmi bağımlılık eğrileri](docs/figures/11_ml_partial_dependence.png)
 
@@ -329,8 +367,11 @@ prepare_data.py ──► data/processed/panel_pwt11.csv, panel_pwt5.csv
 models.py ───────► outputs/tables/*.csv
       │            outputs/results.json
       ▼
-ml_models.py ────► outputs/tables/ml_*.csv
+ml_models.py ────► outputs/tables/ml_*.csv (test tahminleri dahil)
       │            results.json'a "ml" bölümü eklenir
+      ▼
+ml_inference.py ─► outputs/ml_inference.txt, outputs/tables/ml_inference.csv
+      │            results.json'a "ml_inference" bölümü eklenir
       │
       ├──► figures.py ──────────────► outputs/figures/*.png
       ├──► build_report.py ─────────► report/panel_data_report.pdf
@@ -348,6 +389,7 @@ ml_models.py ────► outputs/tables/ml_*.csv
 | `src/prepare_data.py` | Ham yıllık veriyi beş yıllık dengeli panellere dönüştürür. Büyüme ve nüfus artışını yıllıklandırılmış log farkla, yatırım ve tasarruf oranlarını dönem ortalamasıyla hesaplar. PWT 11.0'a denize kıyısızlık göstergesini ekler. |
 | `src/models.py` | Analizin çekirdeği. Üç modeli `linearmodels` ile tahmin eder. F, Breusch–Pagan LM, Hausman, Mundlak, Wooldridge, değiştirilmiş Wald ve Pesaran CD testlerini açık formülleriyle uygular. Yakınsama hızını, dönem bazında yatay kesit eğimlerini, panel uzunluğu analizini ve Türkiye ayrıştırmasını hesaplar. |
 | `src/ml_models.py` | Random Forest, XGBoost ve LightGBM modellerini eğitir. İç içe doğrulama, doğrusal karşılaştırmalar, permütasyon önemi ve kısmi bağımlılık hesapları burada yapılır. |
+| `src/ml_inference.py` | Test tahminleri üzerinde ülke düzeyinde küme bootstrap güven aralıklarını, kümelenmiş Diebold–Mariano testini ve Holm düzeltmesini hesaplar. Konsol raporunu `outputs/ml_inference.txt` dosyasına da yazar; sunumdaki çıktı slaytı bu dosyayı ve fonksiyonun kodunu doğrudan okur. |
 | `src/figures.py` | Rapor ve sunumdaki on bir grafiği çizer. Ondalık ayırıcı virgül, eksi işareti tipografik eksidir. |
 | `src/build_report.py` | Analiz sonuçlarını ve grafikleri kullanarak yazılı raporu `reportlab` ile PDF olarak üretir. |
 | `src/build_poster.py` | A0 boyutunda (84,1 × 118,9 cm) akademik posteri `reportlab` ile PDF olarak üretir. Sayılar sonuç dosyasından, grafikler `outputs/figures/` klasöründen gelir; bir sütun taşarsa üretim hata verir. |
@@ -364,7 +406,7 @@ Testlerin bir kısmı (F, Breusch–Pagan, Wooldridge, değiştirilmiş Wald, Pe
 Aşağıdakiler kod çalıştırıldığında oluşur ve depoya eklenmez:
 
 - `data/processed/`: beş yıllık paneller
-- `outputs/tables/`: katsayı, model uyumu, tanımlayıcı istatistik, ülke sabit etkileri ve Türkiye tabloları; makine öğrenmesi için performans (`ml_performance.csv`), değişken önemi (`ml_importance.csv`), kısmi bağımlılık (`ml_partial_dependence.csv`) ve seçilen hiperparametreler (`ml_hyperparameters.csv`) (CSV)
+- `outputs/tables/`: katsayı, model uyumu, tanımlayıcı istatistik, ülke sabit etkileri ve Türkiye tabloları; makine öğrenmesi için performans (`ml_performance.csv`), değişken önemi (`ml_importance.csv`), kısmi bağımlılık (`ml_partial_dependence.csv`) seçilen hiperparametreler (`ml_hyperparameters.csv`), test tahminleri (`ml_predictions.csv`) ve istatistiksel karşılaştırma (`ml_inference.csv`) (CSV)
 - `outputs/figures/`: grafikler (PNG)
 - `outputs/results.json`: ekonometrik sonuçlar, test skorları, kat bazında seçilen hiperparametreler ve kısmi bağımlılık eğimleri
 - `report/panel_data_report.pdf`: yazılı rapor
@@ -420,11 +462,14 @@ Rapor, sunum, poster ve grafikler açık temada ve yalnızca gri tonlarıyla haz
 - Blundell, R. ve Bond, S. (1998). Initial conditions and moment restrictions in dynamic panel data models. *Journal of Econometrics*, 87(1).
 - Breiman, L. (2001). Random forests. *Machine Learning*, 45(1).
 - Breusch, T. S. ve Pagan, A. R. (1980). The Lagrange multiplier test and its applications to model specification in econometrics. *Review of Economic Studies*, 47(1).
+- Cameron, A. C., Gelbach, J. B. ve Miller, D. L. (2008). Bootstrap-based improvements for inference with clustered errors. *Review of Economics and Statistics*, 90(3).
 - Chen, T. ve Guestrin, C. (2016). XGBoost: a scalable tree boosting system. *Proceedings of the 22nd ACM SIGKDD International Conference on Knowledge Discovery and Data Mining*.
+- Diebold, F. X. ve Mariano, R. S. (1995). Comparing predictive accuracy. *Journal of Business & Economic Statistics*, 13(3).
 - Feenstra, R. C., Inklaar, R. ve Timmer, M. P. (2015). The next generation of the Penn World Table. *American Economic Review*, 105(10). Veri: PWT 11.0, www.ggdc.net/pwt
 - Friedman, J. H. (2001). Greedy function approximation: a gradient boosting machine. *Annals of Statistics*, 29(5).
 - Greene, W. H. (2018). *Econometric Analysis* (8. baskı). Pearson.
 - Hausman, J. A. (1978). Specification tests in econometrics. *Econometrica*, 46(6).
+- Holm, S. (1979). A simple sequentially rejective multiple test procedure. *Scandinavian Journal of Statistics*, 6(2).
 - Islam, N. (1995). Growth empirics: a panel data approach. *Quarterly Journal of Economics*, 110(4).
 - Ke, G., Meng, Q., Finley, T., Wang, T., Chen, W., Ma, W., Ye, Q. ve Liu, T.-Y. (2017). LightGBM: a highly efficient gradient boosting decision tree. *Advances in Neural Information Processing Systems*, 30.
 - Kremer, M., Willis, J. ve You, Y. (2022). Converging to convergence. *NBER Macroeconomics Annual*, 36.

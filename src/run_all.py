@@ -8,7 +8,7 @@ import sys
 from pathlib import Path
 
 SRC = Path(__file__).resolve().parent
-STEPS = ["prepare_data.py", "models.py", "ml_models.py", "figures.py", "build_report.py", "build_poster.py"]
+STEPS = ["prepare_data.py", "models.py", "ml_models.py", "ml_inference.py", "figures.py", "build_report.py", "build_poster.py"]
 
 for step in STEPS:
     print(f"\n=== {step} ===")

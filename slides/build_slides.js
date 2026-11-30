@@ -273,8 +273,8 @@ const wins = (task, model) => perf(task, model).r2_folds.filter((r2, k) => r2 > 
     ["Modeller ve testler", "Havuzlanmış EKK, sabit ve rassal etkiler; F, LM, Hausman, Mundlak (slayt 7–11)"],
     ["Uygulama", "PWT 11.0, tahminler ve model seçimi (slayt 12–18)"],
     ["Güncel tartışma", "Yakınsama literatürü, 1991 ve 2025 verisi, T'nin etkisi (slayt 19–21)"],
-    ["Makine öğrenmesi", `Random Forest, XGBoost, LightGBM; ülke içi R² ${num(perf("within", LINEAR.within).r2, 3)} → ${num(perf("within", bestWithin).r2, 3)} (slayt 22–26)`],
-    ["Türkiye ve sonuç", "Türkiye, sınırlılıklar ve çıkarımlar (slayt 27–29)"],
+    ["Makine öğrenmesi", `Random Forest, XGBoost, LightGBM; ülke içi R² ${num(perf("within", LINEAR.within).r2, 3)} → ${num(perf("within", bestWithin).r2, 3)} (slayt 22–28)`],
+    ["Türkiye ve sonuç", "Türkiye, sınırlılıklar ve çıkarımlar (slayt 29–31)"],
   ];
   const w = 5.95, h = 1.5, gap = 0.233;
   items.forEach((item, i) => {
@@ -816,7 +816,51 @@ function treeGlyph(s, x, y, kind) {
   });
 }
 
-// ================================================================= 25. MACHINE LEARNING: FEATURE IMPORTANCE
+// ================================================================= 25. MACHINE LEARNING: STATISTICAL TEST (CODE)
+// The code and the console report are read from the repository, so the slides always show what actually ran.
+const MONO = "Courier New"; // present in PowerPoint and LibreOffice on every platform
+const INFERENCE_SOURCE = fs.readFileSync(path.join(ROOT, "src", "ml_inference.py"), "utf8");
+const INFERENCE_CODE = INFERENCE_SOURCE.split("# --- slide excerpt: begin ---\n")[1].split("# --- slide excerpt: end ---")[0].trimEnd();
+const INFERENCE_OUTPUT = fs.readFileSync(path.join(ROOT, "outputs", "ml_inference.txt"), "utf8").trimEnd();
+const INF = Object.fromEntries(RESULT.pwt11.ml_inference.rows.map((r) => [`${r.task}:${r.model}`, r]));
+
+// Console panel: a dark bar with the file or command, a light body that survives grayscale printing.
+function terminal(s, x, y, w, h, caption, body, size) {
+  s.addShape(pres.ShapeType.rect, { x, y, w, h, fill: { color: CARD }, line: { color: INK, width: 1.25 }, objectName: "Console" });
+  s.addShape(pres.ShapeType.rect, { x, y, w, h: 0.42, fill: { color: INK }, line: { color: INK, width: 1.25 }, objectName: "Console bar" });
+  s.addText(caption, { x: x + 0.2, y, w: w - 0.4, h: 0.42, fontFace: MONO, fontSize: 12, bold: true, color: WHITE, margin: 0, isTextBox: true, valign: "middle" });
+  s.addText(body, { x: x + 0.2, y: y + 0.55, w: w - 0.4, h: h - 0.65, fontFace: MONO, fontSize: size, color: INK, margin: 0, isTextBox: true, valign: "top", wrap: false, lineSpacing: size * 1.18, objectName: "Console text" });
+}
+
+{
+  const s = pres.addSlide({ masterName: "CONTENT", sectionTitle: "Makine öğrenmesi" });
+  slideHeader(s, "Makine öğrenmesi");
+  title(s, "Fark şansla açıklanabilir mi? Python kodu");
+  terminal(s, ML, 1.6, 8.2, 4.3, "src/ml_inference.py", INFERENCE_CODE, 12);
+  card(s, 9.0, 1.6, 3.733, 5.3);
+  text(s, paragraphs([
+    `**Küme bootstrap:** ülkeler bütün dönemleriyle yeniden örneklenir (B = ${num(RESULT.pwt11.ml_inference.bootstrap, 0)}). %95 güven aralığı (Cameron, Gelbach ve Miller, 2008).`,
+    "**Diebold–Mariano:** her ülke için hata kareleri farkının ortalaması; 129 ülke üzerinden t testi (Diebold ve Mariano, 1995).",
+    "**Holm düzeltmesi:** ağaç modeli ile doğrusal modelin altı karşılaştırması için çoklu test (Holm, 1979).",
+    "**Veri:** ülkeler dışarıda bırakılarak üretilmiş test tahminleri (iç içe çapraz doğrulama).",
+  ], { fontSize: 15 }, { paraSpaceAfter: 14 }), { x: 9.2, y: 1.8, w: 3.35, h: 5.0 });
+  card(s, ML, 6.05, 8.2, 0.85, { fill: WHITE, line: INK });
+  text(s, "**H₀:** Ağaç modeli ile doğrusal model aynı tahmin hatasına sahip. Kodun tamamı depoda: src/ml_inference.py", { x: ML + 0.25, y: 6.05, w: 7.7, h: 0.85, fontSize: 15, valign: "middle" });
+}
+
+// ================================================================= 26. MACHINE LEARNING: STATISTICAL TEST (OUTPUT)
+{
+  const s = pres.addSlide({ masterName: "CONTENT", sectionTitle: "Makine öğrenmesi" });
+  slideHeader(s, "Makine öğrenmesi");
+  title(s, "Python çıktısı: istatistiksel karşılaştırma");
+  terminal(s, ML, 1.5, CW, 4.5, "$ python src/ml_inference.py", INFERENCE_OUTPUT, 9.5);
+  const rf = INF[`within:${bestWithin}`];
+  const others = RESULT.pwt11.ml_inference.rows.filter((r) => r.p !== null && !(r.task === "within" && r.model === bestWithin));
+  card(s, ML, 6.12, CW, 0.8, { fill: WHITE, line: INK });
+  text(s, `**Yorum:** ${ML_NAMES[bestWithin]} ülke içinde R²'yi ${signed(rf.delta_r2, 3)} artırıyor (%95 GA ${signed(rf.delta_r2_lo, 3)}; ${signed(rf.delta_r2_hi, 3)}; p = ${pValue(rf.p)}). Holm düzeltmesiyle p = ${pValue(rf.p_holm)}: kazanç tutarlı (${rf.fold_wins}/${S.ml.outer_folds} kat) ama %5'te anlamlı değil. Diğer karşılaştırmalarda düzeltilmiş p ≥ ${num(Math.min(...others.map((r) => r.p_holm)), 2)}.`, { x: ML + 0.25, y: 6.12, w: CW - 0.5, h: 0.8, fontSize: 14, valign: "middle" });
+}
+
+// ================================================================= 27. MACHINE LEARNING: FEATURE IMPORTANCE
 {
   const s = pres.addSlide({ masterName: "CONTENT", sectionTitle: "Makine öğrenmesi" });
   slideHeader(s, "Makine öğrenmesi");
@@ -837,7 +881,7 @@ function treeGlyph(s, x, y, kind) {
   text(s, "Test ülkelerinde başlangıç geliri karıştırıldığında ülke içi tahmin hatası üç modelde de en çok artıyor. Bu ölçü modellerin girdiye ne kadar dayandığını gösterir.", { x: ML + 0.3, y: 5.6, w: 7.6, h: 1.3, fontSize: 16, color: WHITE, valign: "middle" });
 }
 
-// ================================================================= 26. MACHINE LEARNING: PARTIAL DEPENDENCE
+// ================================================================= 28. MACHINE LEARNING: PARTIAL DEPENDENCE
 {
   const s = pres.addSlide({ masterName: "CONTENT", sectionTitle: "Makine öğrenmesi" });
   slideHeader(s, "Makine öğrenmesi");
@@ -857,7 +901,7 @@ function treeGlyph(s, x, y, kind) {
   text(s, "Üç ağaç modelinde de başlangıç geliri aynı ızgarada değiştirilip tahminler tüm örneklem üzerinde ortalandı. Tablodaki ağaç eğimleri bu eğrilere uydurulan doğrulardan geliyor.", { x: ML + 0.3, y: 5.6, w: 7.6, h: 1.3, fontSize: 15, color: WHITE, valign: "middle" });
 }
 
-// ================================================================= 27. TURKEY
+// ================================================================= 29. TURKEY
 {
   pres.addSection({ title: "Türkiye ve sonuç" });
   const s = pres.addSlide({ masterName: "CONTENT", sectionTitle: "Türkiye ve sonuç" });
@@ -878,7 +922,7 @@ function treeGlyph(s, x, y, kind) {
   ], { fontSize: 15 }, { ...BULLET, paraSpaceAfter: 11 }), { x: 9.05, y: 1.8, w: 3.5, h: 5.0 });
 }
 
-// ================================================================= 28. LIMITATIONS
+// ================================================================= 30. LIMITATIONS
 {
   const s = pres.addSlide({ masterName: "CONTENT", sectionTitle: "Türkiye ve sonuç" });
   slideHeader(s,"Sonuç");
@@ -899,7 +943,7 @@ function treeGlyph(s, x, y, kind) {
   });
 }
 
-// ================================================================= 29. CONCLUSION
+// ================================================================= 31. CONCLUSION
 {
   const s = pres.addSlide({ masterName: "CONTENT", sectionTitle: "Türkiye ve sonuç" });
   slideHeader(s,"Sonuç");
@@ -913,7 +957,7 @@ function treeGlyph(s, x, y, kind) {
     `**Model seçimi.** Hausman ve kümelenmiş Mundlak testleri ülke etkilerinin açıklayıcılarla ilişkili olduğunu gösteriyor: yorum FE'ye dayanıyor. ${Math.round(speed.fe.half_life)} yıl, dinamik panel yanlılığına duyarlı bir tahmin.`,
     `**Yatırım.** Ülke içinde yatırım oranı 10 puan yüksekken yıllık büyüme, diğer değişkenler sabitken yaklaşık ${num(10 * coef(FE, "investment").estimate, 1)} puan yüksek.`,
     `**Eski ve yeni veri.** Koşulsuz eğim PWT 5'te pozitif (${slopes5.filter((v) => v > 0).length}/${slopes5.length} dönem), PWT 11.0'da çoğunlukla negatif (${slopes11.filter((v) => v < 0).length}/${slopes11.length} dönem). FE yakınsaması iki veride de var.`,
-    `**Makine öğrenmesi.** ${ML_NAMES[bestWithin]}: ülke içi R² ${num(perf("within", LINEAR.within).r2, 3)} → ${num(perf("within", bestWithin).r2, 3)}; doğrusal modeli ${wins("within", bestWithin)}/${S.ml.outer_folds} test grubunda geçiyor. Ağaç modellerinde de en önemli değişken başlangıç geliri.`,
+    `**Makine öğrenmesi.** ${ML_NAMES[bestWithin]}: ülke içi R² ${num(perf("within", LINEAR.within).r2, 3)} → ${num(perf("within", bestWithin).r2, 3)}, ${wins("within", bestWithin)}/${S.ml.outer_folds} test grubunda önde; Holm düzeltmesiyle p = ${pValue(RESULT.pwt11.ml_inference.rows.find((r) => r.task === "within" && r.model === bestWithin).p_holm)}, %5'te anlamlı değil.`,
   ];
   points.forEach((point, i) => {
     const y = 1.6 + i * 0.88;
@@ -924,7 +968,7 @@ function treeGlyph(s, x, y, kind) {
   });
 }
 
-// ================================================================= 30. REFERENCES
+// ================================================================= 32. REFERENCES
 {
   const s = pres.addSlide({ masterName: "CONTENT", sectionTitle: "Türkiye ve sonuç" });
   slideHeader(s,"Sonuç");
@@ -956,7 +1000,7 @@ function treeGlyph(s, x, y, kind) {
   text(s, paragraphs(right, { fontSize: 13 }, { paraSpaceAfter: 6 }), { x: ML + w + 0.233 + 0.25, y: 1.8, w: w - 0.5, h: 5.0 });
 }
 
-// ================================================================= 31. REFERENCES (MACHINE LEARNING)
+// ================================================================= 33. REFERENCES (MACHINE LEARNING)
 {
   const s = pres.addSlide({ masterName: "CONTENT", sectionTitle: "Türkiye ve sonuç" });
   slideHeader(s, "Sonuç");
@@ -964,8 +1008,11 @@ function treeGlyph(s, x, y, kind) {
   const refs = [
     "Athey, S. ve Imbens, G. W. (2019). Machine learning methods that economists should know about. Annual Review of Economics, 11.",
     "Breiman, L. (2001). Random forests. Machine Learning, 45(1).",
+    "Cameron, A. C., Gelbach, J. B. ve Miller, D. L. (2008). Bootstrap-based improvements for inference with clustered errors. Review of Economics and Statistics, 90(3).",
     "Chen, T. ve Guestrin, C. (2016). XGBoost: a scalable tree boosting system. Proceedings of the 22nd ACM SIGKDD International Conference on Knowledge Discovery and Data Mining.",
+    "Diebold, F. X. ve Mariano, R. S. (1995). Comparing predictive accuracy. Journal of Business & Economic Statistics, 13(3).",
     "Friedman, J. H. (2001). Greedy function approximation: a gradient boosting machine. Annals of Statistics, 29(5).",
+    "Holm, S. (1979). A simple sequentially rejective multiple test procedure. Scandinavian Journal of Statistics, 6(2).",
     "Ke, G., Meng, Q., Finley, T., Wang, T., Chen, W., Ma, W., Ye, Q. ve Liu, T.-Y. (2017). LightGBM: a highly efficient gradient boosting decision tree. Advances in Neural Information Processing Systems, 30.",
     "Mullainathan, S. ve Spiess, J. (2017). Machine learning: an applied econometric approach. Journal of Economic Perspectives, 31(2).",
     "Varma, S. ve Simon, R. (2006). Bias in error estimation when using cross-validation for model selection. BMC Bioinformatics, 7.",
@@ -974,7 +1021,7 @@ function treeGlyph(s, x, y, kind) {
   text(s, paragraphs(refs, { fontSize: 15 }, { paraSpaceAfter: 10 }), { x: ML + 0.3, y: 1.85, w: CW - 0.6, h: 4.85 });
 }
 
-// ================================================================= 32. CLOSING
+// ================================================================= 34. CLOSING
 {
   const s = pres.addSlide({ masterName: "COVER", sectionTitle: "Türkiye ve sonuç" });
   text(s, "Teşekkürler", { x: ML, y: 2.3, w: 6.6, h: 1.4, fontFace: HEAD, fontSize: 60, bold: true, valign: "middle" });
