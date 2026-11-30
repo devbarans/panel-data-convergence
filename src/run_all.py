@@ -1,4 +1,4 @@
-"""Run the whole analysis pipeline: data -> models -> figures -> report.
+"""Run the whole analysis pipeline: data -> models -> machine learning -> figures -> report.
 
 Usage (from the repository root):  python src/run_all.py
 To rebuild the slides afterwards:   npm install && npm run slides
@@ -8,7 +8,7 @@ import sys
 from pathlib import Path
 
 SRC = Path(__file__).resolve().parent
-STEPS = ["prepare_data.py", "models.py", "figures.py", "build_report.py"]
+STEPS = ["prepare_data.py", "models.py", "ml_models.py", "figures.py", "build_report.py"]
 
 for step in STEPS:
     print(f"\n=== {step} ===")
