@@ -6,7 +6,7 @@
 
 Ekonometrik analiz havuzlanmış en küçük kareler (EKK), sabit etkiler (FE) ve rassal etkiler (RE) modellerini kapsar. Penn World Table 5 (1960–1985) tarihsel karşılaştırma sağlar.
 
-[Makine öğrenmesi sonuçları](#5-makine-öğrenmesi-ile-karşılaştırma) · [Çalıştırma](#8-çalıştırma)
+[Makine öğrenmesi sonuçları](#5-makine-öğrenmesi-ile-karşılaştırma) · [Kurulum ve çalıştırma](#8-kurulum-ve-çalıştırma)
 
 ![Türkiye, Güney Kore ve Arjantin'de kişi başı gelir](docs/figures/01_turkey_korea.png)
 
@@ -39,7 +39,7 @@ Sabit etkiler modelinde, aynı ülke daha düşük başlangıç geliriyle girdi�
 5. [Makine öğrenmesi ile karşılaştırma](#5-makine-öğrenmesi-ile-karşılaştırma)
 6. [Sınırlılıklar](#6-sınırlılıklar)
 7. [Kod mimarisi](#7-kod-mimarisi)
-8. [Çalıştırma](#8-çalıştırma)
+8. [Kurulum ve çalıştırma](#8-kurulum-ve-çalıştırma)
 9. [Kaynaklar](#9-kaynaklar)
 
 ---
@@ -366,7 +366,7 @@ Yatırım oranının kısmi bağımlılık eğrileri de doğrusal modelle aynı 
 
 ## 7. Kod mimarisi
 
-`src/` veri hazırlama, model eğitimi, istatistiksel testler ve grafik üretimi için Python kodunu içerir. Aynı akış raporu ve posteri üretir. `slides/` içindeki JavaScript betiği, bu akışın ürettiği sonuçları ve grafikleri düzenlenebilir PowerPoint slaytlarına yerleştirir.
+`src/` veri hazırlama, model eğitimi, istatistiksel testler ve grafik üretimi için Python kodunu içerir. Ana akış yazılı raporu da üretir. Poster ve düzenlenebilir PowerPoint sunumu, analiz çıktılarını kullanan ayrı komutlarla hazırlanır.
 
 ### Akış
 
@@ -388,7 +388,7 @@ ml_inference.py ─► outputs/tables/ml_inference.csv, ml_bootstrap.csv
       │
       ├──► figures.py ──────────────► outputs/figures/*.png
       ├──► build_report.py ─────────► report/panel_data_report.pdf
-      ├──► build_poster.py ─────────► poster/panel_data_poster.pdf
+      ├──► build_poster.py ─────────► poster/panel_data_poster.pdf (isteğe bağlı)
       └──► slides/build_slides.js ──► slides/panel_data_slides.pptx (isteğe bağlı)
 ```
 
@@ -407,7 +407,7 @@ ml_inference.py ─► outputs/tables/ml_inference.csv, ml_bootstrap.csv
 | `src/build_report.py` | Analiz sonuçlarını ve grafikleri kullanarak yazılı raporu `reportlab` ile PDF olarak üretir. |
 | `src/build_poster.py` | A0 boyutunda (84,1 × 118,9 cm) akademik posteri `reportlab` ile PDF olarak üretir. Sayılar sonuç dosyasından, grafikler `outputs/figures/` klasöründen gelir; bir sütun taşarsa üretim hata verir. |
 | `src/authors.py` | Kapaktaki ad, öğrenci numarası ve ders bilgisini depoya girmeyen yerel bir ayar dosyasından okur. |
-| `src/run_all.py` | Python adımlarını sırayla çalıştırır, bir adım hata verirse durur. |
+| `src/run_all.py` | Analiz adımlarını ve rapor üretimini sırayla çalıştırır, bir adım hata verirse durur. |
 | `slides/build_slides.js` | Sonuç dosyasından, panelden ve grafiklerden PptxGenJS ile düzenlenebilir PowerPoint sunumu üretir. |
 | `package.json`, `package-lock.json` | PowerPoint üretim komutunu ve bu adıma ait Node.js bağımlılıklarını tanımlar. |
 | `config/authors.example.json` | Kapak bilgileri için örnek dosya. |
@@ -424,27 +424,59 @@ Aşağıdakiler kod çalıştırıldığında oluşur ve depoya eklenmez:
 - `outputs/figures/`: grafikler (PNG)
 - `outputs/results.json`: ekonometrik sonuçlar, test skorları, kat bazında seçilen hiperparametreler ve kısmi bağımlılık eğimleri
 - `report/panel_data_report.pdf`: yazılı rapor
-- `poster/panel_data_poster.pdf`: A0 poster
-- `slides/panel_data_slides.pptx`: sunum
+- `poster/panel_data_poster.pdf`: isteğe bağlı A0 poster
+- `slides/panel_data_slides.pptx`: isteğe bağlı sunum
 
 ---
 
-## 8. Çalıştırma
+## 8. Kurulum ve çalıştırma
 
-Komutları depo kökünden çalıştırın.
+Git ve Python 3.10 veya üstü gerekir. Sonuçlar Python 3.13, scikit-learn 1.9.1, XGBoost 3.4.1 ve LightGBM 4.7.0 ile doğrulandı. Ham CSV dosyaları `data/raw/` içinde hazır gelir.
 
-### Python ile analiz, rapor ve poster
+### 1. Depoyu indirin
 
-Python 3.10 veya üstü gerekir. Sonuçlar Python 3.13, scikit-learn 1.9.1, XGBoost 3.4.1 ve LightGBM 4.7.0 ile doğrulandı.
+Terminal veya PowerShell'de şu komutları çalıştırın. Depo zaten bilgisayarınızdaysa mevcut proje klasörünü açıp kuruluma geçin.
 
 ```bash
-python -m venv .venv
-source .venv/bin/activate            # Windows: .venv\Scripts\activate
-pip install -r requirements.txt
-python src/run_all.py
+git clone https://github.com/devbarans/panel-data-convergence.git
+cd panel-data-convergence
 ```
 
-`python src/run_all.py` hazırlanan paneli, tabloları, grafikleri ve `report/panel_data_report.pdf` ile `poster/panel_data_poster.pdf` dosyalarını üretir. Çalışma süresi donanıma ve hiperparametre aramasına bağlıdır. macOS'ta XGBoost veya LightGBM yüklenirken OpenMP hatası alınırsa `brew install libomp` komutuyla gerekli kütüphane kurulabilir.
+Sonraki komutları `requirements.txt` dosyasının bulunduğu bu klasörde çalıştırın.
+
+### 2. Python ortamını kurun
+
+**macOS ve Linux**
+
+```bash
+python3 -m venv .venv
+./.venv/bin/python -m pip install -r requirements.txt
+```
+
+**Windows PowerShell**
+
+```powershell
+py -3 -m venv .venv
+.\.venv\Scripts\python.exe -m pip install -r requirements.txt
+```
+
+macOS'ta XGBoost veya LightGBM yüklenirken OpenMP hatası alınırsa Homebrew ile `brew install libomp` çalıştırın.
+
+### 3. Analizi çalıştırın
+
+**macOS ve Linux**
+
+```bash
+./.venv/bin/python src/run_all.py
+```
+
+**Windows PowerShell**
+
+```powershell
+.\.venv\Scripts\python.exe src/run_all.py
+```
+
+İşlem bittiğinde terminalde `Done. Outputs:` satırı görünür. Beş yıllık paneller `data/processed/`, sonuç tabloları `outputs/tables/`, grafikler `outputs/figures/` altında oluşur. Birleşik sayısal sonuçlar `outputs/results.json`, yazılı rapor `report/panel_data_report.pdf` dosyasındadır. Çalışma süresi donanıma ve hiperparametre aramasına bağlıdır.
 
 ### PowerPoint üretimi
 
@@ -457,15 +489,27 @@ npm run slides
 
 PowerPoint dosyası `slides/panel_data_slides.pptx` altında oluşur. Sunumu PowerPoint veya LibreOffice'ten PDF olarak dışa aktarabilirsiniz.
 
+### Poster üretimi
+
+Analiz tamamlandıktan sonra macOS ve Linux'ta `./.venv/bin/python src/build_poster.py`, Windows PowerShell'de `.\.venv\Scripts\python.exe src/build_poster.py` komutuyla posteri oluşturabilirsiniz. Çıktı `poster/panel_data_poster.pdf` dosyasındadır.
+
 ### Kapak bilgileri
 
-Hazırlayanların adı, öğrenci numarası ve ders bilgisi depoda tutulmaz. Kapakta görünmeleri için örnek dosyayı kopyalayıp doldurun:
+Hazırlayanların adı, öğrenci numarası ve ders bilgisi yerel yapılandırma dosyasından okunur. Bu bilgileri eklemek için raporu, posteri veya sunumu üretmeden önce örnek dosyayı kopyalayıp doldurun.
+
+**macOS ve Linux**
 
 ```bash
 cp config/authors.example.json config/authors.json
 ```
 
-Dosya yoksa rapor ve sunum yine üretilir, kapaktaki bu alanlar boş kalır.
+**Windows PowerShell**
+
+```powershell
+Copy-Item config/authors.example.json config/authors.json
+```
+
+Bu adım isteğe bağlıdır. `config/authors.json` yerelde saklanır.
 
 ### Görsel tasarım
 
