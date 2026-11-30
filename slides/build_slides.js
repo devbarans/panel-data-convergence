@@ -261,10 +261,10 @@ const N = S.data.N, TT = S.data.T, OBS = S.data.observations;
   const items = [
     ["Soru ve temel kavramlar", "Türkiye ve Kore örneği, veri tipleri, panel verinin tanımı (slayt 3–6)"],
     ["Modeller ve testler", "Havuzlanmış EKK, sabit ve rassal etkiler; F, LM, Hausman, Mundlak (slayt 7–11)"],
-    ["Uygulama", "PWT 11.0 verisi, tahminler ve model seçimi (slayt 12–18)"],
+    ["Uygulama", "PWT 11.0, tahminler ve model seçimi (slayt 12–18)"],
     ["Güncel tartışma", "Yakınsama literatürü, 1991 ve 2025 verisi, T'nin etkisi (slayt 19–21)"],
     ["Makine öğrenmesi", "Random Forest, XGBoost ve LightGBM ile karşılaştırma (slayt 22–26)"],
-    ["Türkiye ve sonuç", "Türkiye'nin konumu, sınırlılıklar ve çıkarımlar (slayt 27–31)"],
+    ["Türkiye ve sonuç", "Türkiye, sınırlılıklar ve çıkarımlar (slayt 27–31)"],
   ];
   const w = 5.95, h = 1.5, gap = 0.233;
   items.forEach((item, i) => {
