@@ -2,7 +2,7 @@
 
 129 ülkenin 50 yıllık büyüme verisi üzerinde koşullu yakınsama hipotezini test eden, uçtan uca tekrar üretilebilir bir panel veri analizi.
 
-Ana veri Penn World Table 11.0'dır (Ekim 2025). Havuzlanmış EKK, sabit etkiler ve rassal etkiler modelleri tahmin edilir, model seçimi ve varsayım testleriyle sınanır. Aynı model 1991'de yayımlanan Penn World Table 5 verisiyle (1960–1985) yeniden tahmin edilerek eski ve yeni verinin anlattığı hikâye karşılaştırılır.
+Ana veri Penn World Table 11.0'dır (Ekim 2025). Havuzlanmış EKK, sabit etkiler ve rassal etkiler modelleri tahmin edilir, model seçimi ve varsayım testleriyle sınanır. Aynı model 1991'de yayımlanan Penn World Table 5 verisiyle (1960–1985) yeniden tahmin edilerek eski ve yeni verinin anlattığı hikâye karşılaştırılır. Son olarak **Random Forest, XGBoost ve LightGBM** algoritmalarıyla doğrusallık varsayımı kaldırılır ve aynı soru panel yapısına uygun bir doğrulama düzeniyle makine öğrenmesi açısından sınanır.
 
 Ham veriden rapora kadar her adım koddur. Tablolar, grafikler, yazılı rapor ve sunum tek bir komutla yeniden üretilir; metinlerdeki hiçbir sayı elle yazılmamıştır.
 
@@ -21,8 +21,10 @@ Ham veriden rapora kadar her adım koddur. Tablolar, grafikler, yazılı rapor v
 | **Yöntem** | Havuzlanmış EKK, sabit etkiler (FE), rassal etkiler (RE); ülke düzeyinde kümelenmiş standart hatalar |
 | **Seçilen model** | Sabit etkiler (F, Breusch–Pagan, Hausman ve Mundlak testlerinin dördü de aynı yönde) |
 | **Ana sonuç** | Koşullu yakınsama güçlü: yıllık hız %3,8, yarılanma süresi yaklaşık 18 yıl |
+| **Makine öğrenmesi** | Random Forest, XGBoost, LightGBM; ülkeye göre gruplanmış iç içe çapraz doğrulama |
+| **Makine öğrenmesi sonucu** | Görülmemiş ülkelerde ülke içi R² 0,158'den (FE) en çok 0,214'e (Random Forest) çıkıyor; başlangıç geliri en önemli değişken ve kısmi bağımlılık eğimleri FE katsayısıyla aynı büyüklükte |
 
-Kısa cevap şu: yoksul ülkeler zenginlerle **ortak bir düzeye** yakınsamıyor, ama her ülke **kendi denge düzeyine** hızla yakınsıyor. Bu iki ifade arasındaki fark, ülkeye özgü gözlenemeyen etkilerin modele alınıp alınmamasından kaynaklanıyor. Panel verinin bu soruda vazgeçilmez olmasının nedeni de bu.
+Kısa cevap şu: yoksul ülkeler zenginlerle **ortak bir düzeye** yakınsamıyor, ama her ülke **kendi denge düzeyine** hızla yakınsıyor. Bu iki ifade arasındaki fark, ülkeye özgü gözlenemeyen etkilerin modele alınıp alınmamasından kaynaklanıyor. Panel verinin bu soruda vazgeçilmez olmasının nedeni de bu. Makine öğrenmesi algoritmaları bu sonucu doğrusallık varsaymadan da doğruluyor.
 
 ---
 
@@ -32,10 +34,11 @@ Kısa cevap şu: yoksul ülkeler zenginlerle **ortak bir düzeye** yakınsamıyo
 2. [Veri](#2-veri)
 3. [Model](#3-model)
 4. [Bulgular](#4-bulgular)
-5. [Sınırlılıklar](#5-sınırlılıklar)
-6. [Kod mimarisi](#6-kod-mimarisi)
-7. [Çalıştırma](#7-çalıştırma)
-8. [Kaynaklar](#8-kaynaklar)
+5. [Makine öğrenmesi ile karşılaştırma](#5-makine-öğrenmesi-ile-karşılaştırma)
+6. [Sınırlılıklar](#6-sınırlılıklar)
+7. [Kod mimarisi](#7-kod-mimarisi)
+8. [Çalıştırma](#8-çalıştırma)
+9. [Kaynaklar](#9-kaynaklar)
 
 ---
 
@@ -107,6 +110,7 @@ Burada `g` büyüme (`growth`), `ln y` başlangıç geliri (`ln_gdp0`), `s` yat�
 - Model seçimi: F (havuzlanabilirlik), Breusch–Pagan LM, Hausman, Mundlak
 - Varsayımlar: Wooldridge (seri korelasyon), değiştirilmiş Wald (değişen varyans), Pesaran CD (yatay kesit bağımlılığı)
 - Ek analizler: dönem bazında yatay kesit yakınsama eğimleri, panel uzunluğunun FE katsayısına etkisi, Türkiye için gerçekleşen büyüme ile model uyumu
+- Makine öğrenmesi: Random Forest, XGBoost ve LightGBM; ülkeye göre gruplanmış iç içe çapraz doğrulama, permütasyon önemi ve kısmi bağımlılık (5. bölüm)
 
 ---
 
@@ -222,16 +226,99 @@ Model, kriz dönemlerinde büyümeyi olduğundan yüksek tahmin eder. 1978–83'
 
 ---
 
-## 5. Sınırlılıklar
+## 5. Makine öğrenmesi ile karşılaştırma
+
+### 5.1. Neden ve nasıl?
+
+Ekonometrik modellerin hepsi doğrusaldır: başlangıç gelirinin büyümeye etkisi her gelir düzeyinde aynı eğime sahiptir. Bu bölümde üç makine öğrenmesi algoritması aynı veriye uygulanarak iki soru sorulur:
+
+1. Doğrusallık varsayımı kaldırıldığında büyüme daha iyi tahmin edilebiliyor mu?
+2. Esnek bir model de koşullu yakınsamayı buluyor mu?
+
+Amaç ekonometriyi değiştirmek değil, sınamaktır. Makine öğrenmesi tahmin başarısını ve fonksiyon biçimini sınamak, ekonometrik model ise katsayıları yorumlamak ve hipotez test etmek için kullanılır (Mullainathan ve Spiess, 2017; Athey ve Imbens, 2019).
+
+| Algoritma | Fikir | Kaynak |
+|---|---|---|
+| **Random Forest** | Bagging. Verinin rastgele alt örnekleri ve rastgele değişken alt kümeleriyle yüzlerce karar ağacı kurulur, tahmin ağaçların ortalamasıdır. | Breiman (2001) |
+| **XGBoost** | Gradyan artırma. Ağaçlar sırayla kurulur, her yeni ağaç önceki ağaçların hatasını düzeltir. Düzenlileştirme terimleri aşırı uyumu sınırlar. | Chen ve Guestrin (2016); Friedman (2001) |
+| **LightGBM** | Gradyan artırmanın hızlı bir türü. Ağaç, hatayı en çok azaltan yapraktan büyütülür, değişkenler histogramlara ayrılır. | Ke vd. (2017) |
+
+**Panel yapısına uygun doğrulama.** Aynı ülkenin farklı dönemleri birbirine benzer. Gözlemler rastgele bölünseydi model, test kümesindeki bir ülkeyi eğitim kümesindeki diğer dönemlerinden ezberleyip olduğundan başarılı görünürdü. Bu yüzden:
+
+- 129 ülke rastgele beş gruba ayrılır (her grupta 25–26 ülke). Her turda bir grup test, kalan dört grup eğitim kümesidir. **Bir ülkenin bütün dönemleri ya eğitimde ya testtedir.**
+- Hiperparametreler yalnızca eğitim ülkeleri içinde, yine ülkeye göre gruplanmış dört katlı bir iç çapraz doğrulamayla seçilir (iç içe çapraz doğrulama; Varma ve Simon, 2006). Test ülkeleri model seçimine hiç katılmaz.
+- Tüm rastgelelik sabit bir tohumla (`SEED = 42`) kontrol edilir, sonuçlar her çalıştırmada aynıdır.
+
+**İki görev.** Şekil 3'teki havuzlanmış ve ülke içi ilişkinin makine öğrenmesindeki karşılığıdır:
+
+| Görev | Hedef ve girdiler | Doğrusal karşılığı |
+|---|---|---|
+| Düzey | Büyüme; başlangıç geliri, yatırım, nüfus artışı, beşeri sermaye, denize kıyısızlık, dönem | Havuzlanmış EKK (dönem kuklalarıyla) |
+| Ülke içi | Büyüme ve zamanla değişen girdiler ülke ortalamasından sapma olarak (sabit etkiler dönüşümü), dönem | Sabit Etkiler. Dengeli panelde ortalamadan arındırılmış veriye uygulanan EKK, FE katsayılarını birebir verir (−3,480) |
+
+Aranan hiperparametreler:
+
+| Algoritma | Izgara |
+|---|---|
+| Random Forest | 500 ağaç; `max_features` ∈ {0,33; 0,66; 1}; `min_samples_leaf` ∈ {1; 5; 10} |
+| XGBoost | `n_estimators` ∈ {200; 500}; `learning_rate` ∈ {0,03; 0,1}; `max_depth` ∈ {2; 4}; `min_child_weight` ∈ {1; 5}; alt örnekleme 0,8 |
+| LightGBM | `n_estimators` ∈ {200; 500}; `learning_rate` ∈ {0,03; 0,1}; `num_leaves` ∈ {7; 15}; `min_child_samples` ∈ {10; 30}; alt örnekleme 0,8 |
+
+### 5.2. Tahmin başarısı
+
+![Görülmemiş ülkelerde tahmin başarısı](docs/figures/09_ml_performance.png)
+
+| Model | Düzey: RMSE | Düzey: R² | Ülke içi: RMSE | Ülke içi: R² |
+|---|---:|---:|---:|---:|
+| Doğrusal (Havuzlanmış EKK / FE) | 3,167 | 0,116 (0,045) | 2,715 | 0,158 (0,097) |
+| **Random Forest** | **3,113** | **0,146** (0,049) | **2,625** | **0,214** (0,071) |
+| XGBoost | 3,202 | 0,097 (0,049) | 2,672 | 0,185 (0,077) |
+| LightGBM | 3,134 | 0,135 (0,043) | 2,645 | 0,202 (0,093) |
+
+*Değerler test ülkelerine aittir. RMSE yüzde puan cinsindendir. Parantez içinde beş test grubundaki R² değerlerinin standart sapması.*
+
+- Ülke içi görevde üç algoritma da FE'yi geride bırakır. En iyi sonucu Random Forest verir (R² 0,214, FE 0,158).
+- Düzey görevinde Random Forest ve LightGBM havuzlanmış EKK'den iyidir, XGBoost ise gerisinde kalır.
+- Kazanç sınırlıdır. R² her modelde düşüktür ve test grupları arasındaki dağılım kazancın büyüklüğüyle aynı mertebededir. Beş yıllık büyümenin büyük kısmı bu değişkenlerle açıklanamayan şoklardan gelir. Esnek bir model bu durumu değiştirmez.
+
+### 5.3. Değişken önemi
+
+![Permütasyon önemi](docs/figures/10_ml_importance.png)
+
+Permütasyon önemi, bir değişkenin değerleri test ülkelerinde rastgele karıştırıldığında tahmin hatasının (RMSE) ne kadar arttığını ölçer. Düzey görevinde değişkenlerin önemi birbirine yakındır. Ülke içi görevde ise **başlangıç geliri açık ara en önemli değişkendir** (0,67–0,90 puan); ikinci sıradaki dönem değişkeninin 2,5–3 katı. Nüfus artışı ülke içinde neredeyse önemsizdir, bu da FE katsayısının sıfır çıkmasıyla uyumludur.
+
+### 5.4. Kısmi bağımlılık: yakınsama makine öğrenmesinde de var
+
+![Başlangıç gelirinin kısmi bağımlılık eğrileri](docs/figures/11_ml_partial_dependence.png)
+
+Kısmi bağımlılık eğrisi, diğer değişkenler veri setindeki değerlerinde tutulurken başlangıç geliri değiştiğinde ortalama tahminin nasıl değiştiğini gösterir (Friedman, 2001). Eğrinin ortalama eğimi, yakınsama katsayısı β₁'in doğrusal olmayan karşılığıdır ve aynı formülle yıllık hıza çevrilebilir.
+
+| Ülke içi görev | Eğim | Yıllık hız | Yarılanma süresi |
+|---|---:|---:|---:|
+| Sabit Etkiler (β₁) | −3,48 | %3,8 | 18 yıl |
+| Random Forest | −2,90 | %3,1 | 22 yıl |
+| XGBoost | −5,05 | %5,8 | 12 yıl |
+| LightGBM | −4,81 | %5,5 | 13 yıl |
+
+- **Düzey görevinde** eğriler yataya yakındır (eğimler −0,28 ile −0,56 arasında; havuzlanmış EKK −0,87).
+- **Ülke içi görevde** eğriler belirgin biçimde aşağı iner ve eğimler FE katsayısıyla aynı büyüklüktedir.
+- **İlişki doğrusal değildir:** bir ülke kendi ortalama gelirinin altındayken yakınsama hızlıdır, ortalamanın belirgin biçimde üzerine çıktığında eğri düzleşir.
+
+Sonuç olarak makine öğrenmesi ekonometrik bulguyu tersine çevirmez, doğrusallık varsaymadan doğrular. Buna karşılık bu modeller katsayı, standart hata ve hipotez testi üretmez. Nedensel yorum ve model seçimi için ekonometrik çerçeve gereklidir.
+
+---
+
+## 6. Sınırlılıklar
 
 - **Dinamik panel yanlılığı.** Model yapısı gereği dinamiktir ve FE tahmini Nickell yanlılığı taşır. T = 10 ile yanlılık azalır ama ortadan kalkmaz. Daha kesin bir tahmin için fark GMM (Arellano ve Bond, 1991) ya da sistem GMM (Blundell ve Bond, 1998) kullanılmalıdır.
 - **İçsellik.** Yatırım büyümeyi etkilediği gibi büyümeden de etkilenir. Katsayılar nedensel etki değil, koşullu ilişki olarak yorumlanmalıdır.
 - **Örneklem seçimi.** Dengeli panel için yalnızca 1973'ten bu yana kesintisiz verisi olan ülkeler alınmıştır. Bu ülkeler ortalamada daha istikrarlı olabilir. Dengesiz bir panel sonuçları değiştirebilir.
 - **Ölçüm hatası ve veri revizyonları.** Başlangıç gelirindeki ölçüm hatası hem açıklayıcı değişkene hem de büyüme hesabına girer ve yakınsamayı olduğundan güçlü gösterebilir. PWT sürümleri arasındaki revizyonlar da tahminleri etkiler.
+- **Makine öğrenmesi modelleri.** Ülke içi görevde ülke ortalaması bütün dönemlerden hesaplanır. Bu nedenle makine öğrenmesi modelleri de FE ile aynı dinamik panel yanlılığını taşır. Kısmi bağımlılık eğrileri ilişki gösterir, nedensellik göstermez; değişkenler birbiriyle ilişkili olduğunda yorumları dikkat ister. 129 ülkelik bir örneklemde esnek modellerin tahmin kazancı küçük ve belirsizdir.
 
 ---
 
-## 6. Kod mimarisi
+## 7. Kod mimarisi
 
 ### Akış
 
@@ -244,13 +331,16 @@ prepare_data.py ──► data/processed/panel_pwt11.csv, panel_pwt5.csv
       ▼
 models.py ───────► outputs/tables/*.csv
       │            outputs/results.json   ◄── tüm sayıların tek kaynağı
+      ▼
+ml_models.py ────► outputs/tables/ml_*.csv
+      │            results.json'a "ml" bölümü eklenir
       │
       ├──► figures.py ──────────────► outputs/figures/*.png
       ├──► build_report.py ─────────► report/panel_data_report.pdf
       └──► slides/build_slides.js ──► slides/panel_data_slides.pptx
 ```
 
-Projenin temel tasarım ilkesi, her sayının tek bir yerde üretilmesidir. `models.py` bütün tahmin ve test sonuçlarını `outputs/results.json` dosyasına yazar. Grafikler, rapor ve sunum yalnızca bu dosyayı okur. Veri ya da model değiştiğinde rapordaki metin, tablolar ve slaytlar kendiliğinden güncellenir. Elle kopyalanmış bir sayının eskimesi gibi bir risk yoktur.
+Projenin temel tasarım ilkesi, her sayının tek bir yerde üretilmesidir. `models.py` bütün tahmin ve test sonuçlarını `outputs/results.json` dosyasına yazar, `ml_models.py` makine öğrenmesi sonuçlarını aynı dosyaya ekler. Grafikler, rapor ve sunum yalnızca bu dosyayı okur. Veri ya da model değiştiğinde rapordaki metin, tablolar ve slaytlar kendiliğinden güncellenir. Elle kopyalanmış bir sayının eskimesi gibi bir risk yoktur.
 
 ### Dosyalar
 
@@ -259,7 +349,8 @@ Projenin temel tasarım ilkesi, her sayının tek bir yerde üretilmesidir. `mod
 | `src/paths.py` | Tüm adımların ortak kullandığı dosya yolları. Proje kökü buradan çözülür, betikler hangi dizinden çalıştırılırsa çalıştırılsın doğru dosyayı bulur. |
 | `src/prepare_data.py` | Ham yıllık veriyi beş yıllık dengeli panellere dönüştürür. Eksik yılı olan ülkeleri eler, büyüme ve nüfus artışını log farkla, yatırımı beş yıllık ortalama olarak hesaplar, denize kıyısızlık göstergesini ekler. İki veri seti aynı `period_values` fonksiyonundan geçer, böylece tanımlar birebir aynıdır. |
 | `src/models.py` | Analizin çekirdeği. Üç modeli `linearmodels` ile tahmin eder. F, Breusch–Pagan LM, Hausman, Mundlak, Wooldridge, değiştirilmiş Wald ve Pesaran CD testlerini açık formülleriyle uygular. Yakınsama hızını, dönem bazında yatay kesit eğimlerini, panel uzunluğu analizini ve Türkiye ayrıştırmasını hesaplar. |
-| `src/figures.py` | Rapor ve sunumdaki sekiz grafiği çizer. Ondalık ayırıcı virgül, eksi işareti tipografik eksidir. |
+| `src/ml_models.py` | Random Forest, XGBoost ve LightGBM modellerini `scikit-learn`, `xgboost` ve `lightgbm` ile kurar. Ülkeye göre gruplanmış iç içe çapraz doğrulama, hiperparametre araması, doğrusal karşılaştırma modelleri, permütasyon önemi, kısmi bağımlılık eğrileri ve bu eğrilerin ima ettiği yakınsama hızı burada hesaplanır. |
+| `src/figures.py` | Rapor ve sunumdaki on bir grafiği çizer. Ondalık ayırıcı virgül, eksi işareti tipografik eksidir. |
 | `src/build_report.py` | Yazılı raporu `reportlab` ile PDF olarak üretir. Metindeki her sayı `results.json`'dan okunur. |
 | `src/authors.py` | Kapaktaki ad, öğrenci numarası ve ders bilgisini depoya girmeyen yerel bir ayar dosyasından okur. |
 | `src/run_all.py` | Python adımlarını sırayla çalıştırır, bir adım hata verirse durur. |
@@ -274,7 +365,7 @@ Testlerin bir kısmı (F, Breusch–Pagan, Wooldridge, değiştirilmiş Wald, Pe
 Aşağıdakiler kod çalıştırıldığında oluşur ve depoya eklenmez:
 
 - `data/processed/`: beş yıllık paneller
-- `outputs/tables/`: katsayı, model uyumu, tanımlayıcı istatistik, ülke sabit etkileri ve Türkiye tabloları (CSV)
+- `outputs/tables/`: katsayı, model uyumu, tanımlayıcı istatistik, ülke sabit etkileri ve Türkiye tabloları; makine öğrenmesi için performans (`ml_performance.csv`), değişken önemi (`ml_importance.csv`), kısmi bağımlılık (`ml_partial_dependence.csv`) ve seçilen hiperparametreler (`ml_hyperparameters.csv`) (CSV)
 - `outputs/figures/`: grafikler (PNG)
 - `outputs/results.json`: rapor ve sunumun okuduğu tüm sonuçlar
 - `report/panel_data_report.pdf`: yazılı rapor
@@ -282,9 +373,9 @@ Aşağıdakiler kod çalıştırıldığında oluşur ve depoya eklenmez:
 
 ---
 
-## 7. Çalıştırma
+## 8. Çalıştırma
 
-Python 3.10 veya üstü gerekir.
+Python 3.10 veya üstü gerekir. Kullanılan başlıca kütüphaneler: `pandas`, `numpy`, `scipy`, `statsmodels`, `linearmodels` (ekonometri), `scikit-learn`, `xgboost`, `lightgbm` (makine öğrenmesi), `matplotlib`, `reportlab`.
 
 ```bash
 python -m venv .venv
@@ -292,6 +383,8 @@ source .venv/bin/activate            # Windows: .venv\Scripts\activate
 pip install -r requirements.txt
 python src/run_all.py
 ```
+
+Tüm adımlar sıradan bir dizüstü bilgisayarda birkaç dakikada tamamlanır; bunun yaklaşık bir dakikası makine öğrenmesi adımıdır. macOS'ta XGBoost ve LightGBM için OpenMP kütüphanesi gerekirse `brew install libomp` ile kurulabilir.
 
 Sunumu üretmek için Node.js gerekir. Sunum `outputs/results.json` dosyasını okuduğu için önce yukarıdaki adımların çalıştırılmış olması gerekir.
 
@@ -318,21 +411,28 @@ Rapor, sunum ve grafikler açık temada ve yalnızca gri tonlarıyla hazırlanm�
 
 ---
 
-## 8. Kaynaklar
+## 9. Kaynaklar
 
 - Acemoglu, D. ve Molina, C. (2022). Converging to converge? A comment. *NBER Macroeconomics Annual*, 36.
 - Arellano, M. ve Bond, S. (1991). Some tests of specification for panel data. *Review of Economic Studies*, 58(2).
+- Athey, S. ve Imbens, G. W. (2019). Machine learning methods that economists should know about. *Annual Review of Economics*, 11.
 - Baltagi, B. H. (2021). *Econometric Analysis of Panel Data* (6. baskı). Springer.
 - Blundell, R. ve Bond, S. (1998). Initial conditions and moment restrictions in dynamic panel data models. *Journal of Econometrics*, 87(1).
+- Breiman, L. (2001). Random forests. *Machine Learning*, 45(1).
 - Breusch, T. S. ve Pagan, A. R. (1980). The Lagrange multiplier test and its applications to model specification in econometrics. *Review of Economic Studies*, 47(1).
+- Chen, T. ve Guestrin, C. (2016). XGBoost: a scalable tree boosting system. *Proceedings of the 22nd ACM SIGKDD International Conference on Knowledge Discovery and Data Mining*.
 - Feenstra, R. C., Inklaar, R. ve Timmer, M. P. (2015). The next generation of the Penn World Table. *American Economic Review*, 105(10). Veri: PWT 11.0, www.ggdc.net/pwt
+- Friedman, J. H. (2001). Greedy function approximation: a gradient boosting machine. *Annals of Statistics*, 29(5).
 - Greene, W. H. (2018). *Econometric Analysis* (8. baskı). Pearson.
 - Hausman, J. A. (1978). Specification tests in econometrics. *Econometrica*, 46(6).
 - Islam, N. (1995). Growth empirics: a panel data approach. *Quarterly Journal of Economics*, 110(4).
+- Ke, G., Meng, Q., Finley, T., Wang, T., Chen, W., Ma, W., Ye, Q. ve Liu, T.-Y. (2017). LightGBM: a highly efficient gradient boosting decision tree. *Advances in Neural Information Processing Systems*, 30.
 - Kremer, M., Willis, J. ve You, Y. (2022). Converging to convergence. *NBER Macroeconomics Annual*, 36.
 - Mankiw, N. G., Romer, D. ve Weil, D. N. (1992). A contribution to the empirics of economic growth. *Quarterly Journal of Economics*, 107(2).
+- Mullainathan, S. ve Spiess, J. (2017). Machine learning: an applied econometric approach. *Journal of Economic Perspectives*, 31(2).
 - Mundlak, Y. (1978). On the pooling of time series and cross section data. *Econometrica*, 46(1).
 - Nickell, S. (1981). Biases in dynamic models with fixed effects. *Econometrica*, 49(6).
 - Pesaran, M. H. (2021). General diagnostic tests for cross-sectional dependence in panels. *Empirical Economics*, 60.
 - Summers, R. ve Heston, A. (1991). The Penn World Table (Mark 5). *Quarterly Journal of Economics*, 106(2).
+- Varma, S. ve Simon, R. (2006). Bias in error estimation when using cross-validation for model selection. *BMC Bioinformatics*, 7.
 - Wooldridge, J. M. (2010). *Econometric Analysis of Cross Section and Panel Data* (2. baskı). MIT Press.
