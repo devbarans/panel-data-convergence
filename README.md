@@ -278,7 +278,7 @@ XGBoost ve LightGBM'de satır ve değişken alt örnekleme oranı 0,8'dir. Kat b
 - **Ülke içi görev.** Üç ağaç modeli de doğrusal karşılaştırmadan daha düşük RMSE elde eder. Random Forest, RMSE'yi yaklaşık %3,3 azaltır.
 - **Düzey görevi.** Random Forest ve LightGBM, havuzlanmış EKK'den düşük RMSE elde eder. XGBoost bu görevde EKK'nin gerisinde kalır.
 - **Kat bazında karşılaştırma.** Random Forest, beş test grubunun beşinde de iki görevde doğrusal modelden yüksek R² elde eder. LightGBM bunu düzeyde 3/5, ülke içinde 5/5 grupta; XGBoost düzeyde 2/5, ülke içinde 4/5 grupta başarır.
-- Katlar arası standart sapma, performansın ülke gruplarına göre değişimini betimler. Model farkları için ayrıca bir anlamlılık testi uygulanmadı.
+- Katlar arası standart sapma, performansın ülke gruplarına göre değişimini betimler. Model farkları 5.4. bölümde ayrıca incelenir.
 
 ![Düzey ve ülke içi görevlerinde birleşik R² ve katlar arası standart sapma](docs/figures/09_ml_performance.png)
 
@@ -305,7 +305,7 @@ Model farklarının, test ülkelerinin seçiminden doğan şansla açıklanıp a
 
 ![Beş test grubunda doğrusal model ile ağaç modellerinin R² değerleri](docs/figures/13_ml_folds.png)
 
-Random Forest ülke içi görevde R²'yi 0,055 artırır ve bootstrap güven aralığı sıfırı içermez (düzeltmesiz p = 0,010). Altı karşılaştırma için Holm düzeltmesi uygulandığında p = 0,057 olur. Kazanç beş test grubunun beşinde görülür, ancak çoklu test düzeltmesinden sonra %5 düzeyinde anlamlı değildir. Diğer karşılaştırmalarda düzeltilmiş p değerleri 0,25'in üzerindedir.
+Random Forest için ülke içi R² farkı +0,055 ve %95 küme bootstrap aralığı [0,017, 0,092]. Kare hata farkı testinde ham p değeri 0,010, Holm düzeltilmiş p değeri 0,057. Random Forest beş test grubunun tamamında daha yüksek R² elde eder. Düzeltilmiş p değeri %5 anlamlılık eşiğinin üzerindedir.
 
 ### 5.5. Değişken önemi
 
@@ -328,6 +328,12 @@ Her görevde üç ağaç modeli tam örneklemde yeniden ayarlanır ve eğitilir.
 
 Üç ağaç eğrisi de ülke içi görevde daha belirgin biçimde aşağı yönlü. Bu örüntü koşullu yakınsamayla uyumlu. Eğimler, ağaç modellerinin örneklemdeki ortalama tahmin tepkisini betimler. Yakınsama hızı ve yarılanma süresi 4.5. bölümde doğrusal ekonometrik modeller için raporlanır.
 
+### 5.7. Büyüme dilimlerine göre tahmin hatası
+
+![Üç modelin büyüme dilimlerine göre ortalama ve mutlak hatası](docs/figures/17_ml_errors_by_growth.png)
+
+Ülke içi görevdeki 1.290 test gözlemi, gerçekleşen büyüme sapmasına göre beş eşit gruba ayrılır. Ortalama hata, tahmin eksi gerçekleşendir. Üç model de en düşük dilimde gerçekleşenin yaklaşık 3 yüzde puan üstünde, en yüksek dilimde yaklaşık 2,7 yüzde puan altında tahmin verir. Ortalama mutlak hata uç dilimlerde daha yüksektir.
+
 ---
 
 ## 6. Sınırlılıklar
@@ -341,6 +347,8 @@ Her görevde üç ağaç modeli tam örneklemde yeniden ayarlanır ve eğitilir.
 ---
 
 ## 7. Kod mimarisi
+
+`src/` veri hazırlama, model eğitimi, istatistiksel testler ve grafik üretimi için Python kodunu içerir. Aynı akış raporu ve posteri üretir. `slides/` içindeki JavaScript betiği, bu akışın ürettiği sonuçları ve grafikleri düzenlenebilir PowerPoint slaytlarına yerleştirir.
 
 ### Akış
 
@@ -363,7 +371,7 @@ ml_inference.py ─► outputs/tables/ml_inference.csv, ml_bootstrap.csv
       ├──► figures.py ──────────────► outputs/figures/*.png
       ├──► build_report.py ─────────► report/panel_data_report.pdf
       ├──► build_poster.py ─────────► poster/panel_data_poster.pdf
-      └──► slides/build_slides.js ──► slides/panel_data_slides.pptx
+      └──► slides/build_slides.js ──► slides/panel_data_slides.pptx (isteğe bağlı)
 ```
 
 `models.py` ekonometrik tahmin ve test sonuçlarını `outputs/results.json` dosyasına yazar. `ml_models.py` makine öğrenmesi sonuçlarını aynı dosyaya ekler. Grafikler sonuç dosyasıyla birlikte gerektiğinde ham veriyi, hazırlanmış panelleri veya CSV tablolarını okur. Rapor ve PowerPoint bu sonuçları ve grafikleri kullanır. README'deki özet tablolar ve `docs/figures/` kopyaları, sonuçlar değiştiğinde yeni çıktılarla eşleştirilir.
@@ -377,12 +385,13 @@ ml_inference.py ─► outputs/tables/ml_inference.csv, ml_bootstrap.csv
 | `src/models.py` | Analizin çekirdeği. Üç modeli `linearmodels` ile tahmin eder. F, Breusch–Pagan LM, Hausman, Mundlak, Wooldridge, değiştirilmiş Wald ve Pesaran CD testlerini açık formülleriyle uygular. Yakınsama hızını, dönem bazında yatay kesit eğimlerini, panel uzunluğu analizini ve Türkiye ayrıştırmasını hesaplar. |
 | `src/ml_models.py` | Random Forest, XGBoost ve LightGBM modellerini eğitir. İç içe doğrulama, doğrusal karşılaştırmalar, permütasyon önemi ve kısmi bağımlılık hesapları burada yapılır. |
 | `src/ml_inference.py` | Test tahminleri üzerinde ülke düzeyinde küme bootstrap güven aralıklarını, kümelenmiş Diebold–Mariano testini ve Holm düzeltmesini hesaplar. Bootstrap dağılımını `outputs/tables/ml_bootstrap.csv` dosyasına yazar; `figures.py` bu dosyadan 12 ve 13 numaralı grafikleri çizer. |
-| `src/figures.py` | Rapor, sunum ve posterdeki on üç grafiği çizer. Ondalık ayırıcı virgül, eksi işareti tipografik eksidir. |
+| `src/figures.py` | Rapor, sunum ve poster grafiklerini çizer. Random Forest, XGBoost ve LightGBM için ayrı test tahmini grafikleri `ml_predictions.csv` dosyasından üretilir. |
 | `src/build_report.py` | Analiz sonuçlarını ve grafikleri kullanarak yazılı raporu `reportlab` ile PDF olarak üretir. |
 | `src/build_poster.py` | A0 boyutunda (84,1 × 118,9 cm) akademik posteri `reportlab` ile PDF olarak üretir. Sayılar sonuç dosyasından, grafikler `outputs/figures/` klasöründen gelir; bir sütun taşarsa üretim hata verir. |
 | `src/authors.py` | Kapaktaki ad, öğrenci numarası ve ders bilgisini depoya girmeyen yerel bir ayar dosyasından okur. |
 | `src/run_all.py` | Python adımlarını sırayla çalıştırır, bir adım hata verirse durur. |
 | `slides/build_slides.js` | Sonuç dosyasından, panelden ve grafiklerden PptxGenJS ile düzenlenebilir PowerPoint sunumu üretir. |
+| `package.json`, `package-lock.json` | PowerPoint üretim komutunu ve bu adıma ait Node.js bağımlılıklarını tanımlar. |
 | `config/authors.example.json` | Kapak bilgileri için örnek dosya. |
 | `docs/figures/` | Bu README'de gösterilen grafiklerin kopyaları. Asıl grafikler her çalıştırmada `outputs/figures/` altında yeniden üretilir. |
 
@@ -404,7 +413,11 @@ Aşağıdakiler kod çalıştırıldığında oluşur ve depoya eklenmez:
 
 ## 8. Çalıştırma
 
-Komutları depo kökünden çalıştırın. Analiz için Python 3.10 veya üstü, sunum için Node.js ve npm gerekir. Bu sonuçlar Python 3.13, scikit-learn 1.9.1, XGBoost 3.4.1 ve LightGBM 4.7.0 ile doğrulandı. PowerPoint üretimi Node.js 22 ile denendi.
+Komutları depo kökünden çalıştırın.
+
+### Python ile analiz, rapor ve poster
+
+Python 3.10 veya üstü gerekir. Sonuçlar Python 3.13, scikit-learn 1.9.1, XGBoost 3.4.1 ve LightGBM 4.7.0 ile doğrulandı.
 
 ```bash
 python -m venv .venv
@@ -415,7 +428,9 @@ python src/run_all.py
 
 `python src/run_all.py` hazırlanan paneli, tabloları, grafikleri ve `report/panel_data_report.pdf` ile `poster/panel_data_poster.pdf` dosyalarını üretir. Çalışma süresi donanıma ve hiperparametre aramasına bağlıdır. macOS'ta XGBoost veya LightGBM yüklenirken OpenMP hatası alınırsa `brew install libomp` komutuyla gerekli kütüphane kurulabilir.
 
-PowerPoint'i üretmek için analizin ardından şu komutları çalıştırın.
+### PowerPoint üretimi
+
+Bu adım isteğe bağlıdır ve Node.js ile npm gerektirir. PowerPoint üretimi Node.js 22 ile denendi. Python akışı tamamlandıktan sonra şu komutları çalıştırın.
 
 ```bash
 npm ci
@@ -436,7 +451,7 @@ Dosya yoksa rapor ve sunum yine üretilir, kapaktaki bu alanlar boş kalır.
 
 ### Görsel tasarım
 
-Rapor, sunum, poster ve grafikler açık temada ve yalnızca gri tonlarıyla hazırlanmıştır, siyah-beyaz fotokopide de okunur. Seriler renkle değil çizgi tipi, işaretçi biçimi, tarama deseni ve doğrudan etiketle ayrılır.
+Rapor, sunum, poster ve grafikler ortak bir renk paleti kullanır. Random Forest mavi, XGBoost turuncu, LightGBM yeşil gösterilir. Çizgi tipi, işaretçi ve tarama desenleri serileri baskıda da ayırır. Palet `config/visual_theme.json` dosyasındadır.
 
 ---
 

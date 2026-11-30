@@ -1,6 +1,6 @@
 """Build the conference poster (A0 portrait, PDF).
 
-Same visual language as the report and the slides: light theme, grayscale only, Cambria
+Same visual language as the report and the slides: light theme, shared palette, Cambria
 headings and Calibri text. Every number is read from outputs/results.json and every chart
 is a figure from outputs/figures, so the poster always matches the analysis.
 
@@ -22,7 +22,7 @@ from reportlab.pdfgen.canvas import Canvas
 from reportlab.platypus import Frame, Image, Paragraph, Spacer, Table, TableStyle
 
 from authors import load_authors
-from build_report import BODY, HEADING, RESULT, coef, num, p_value, stars, thousands
+from build_report import BODY, HEADING, RESULT, THEME, coef, num, p_value, stars, thousands
 from paths import FIGURES, ROOT
 
 POSTER = ROOT / "poster" / "panel_data_poster.pdf"
@@ -34,8 +34,9 @@ ML = S["ml"]["tasks"]
 OLS, FE, RE = "pooled", "fe", "re"
 COVER = load_authors()
 
-INK, DARK, MID, SOFT, RULE, CARD = (colors.HexColor(h) for h in
-                                    ("#111111", "#262626", "#595959", "#8c8c8c", "#bdbdbd", "#f2f2f2"))
+INK, DARK, MID, RULE, CARD, ACCENT = (
+    colors.HexColor(THEME[key]) for key in ("ink", "text", "muted", "line", "tint", "accent")
+)
 WHITE = colors.white
 
 W, H = A0                    # 2384 x 3370 pt
@@ -75,17 +76,17 @@ def bullets(items: list[str]) -> list:
 
 
 def section(number: int, title: str) -> Table:
-    """Numbered section heading: a black square with the number and a heavy rule."""
+    """Numbered section heading with an accent rule."""
     t = Table([[Paragraph(str(number), ParagraphStyle("n", fontName=HEADING, fontSize=36, leading=40,
                                                       textColor=WHITE, alignment=TA_CENTER)),
                 Paragraph(title, ParagraphStyle("t", fontName=HEADING, fontSize=44, leading=50, textColor=INK))]],
               colWidths=[64, COL_W - 64], rowHeights=[64])
     t.setStyle(TableStyle([
-        ("BACKGROUND", (0, 0), (0, 0), INK),
+        ("BACKGROUND", (0, 0), (0, 0), ACCENT),
         ("VALIGN", (0, 0), (-1, -1), "MIDDLE"),
         ("LEFTPADDING", (0, 0), (0, 0), 0), ("RIGHTPADDING", (0, 0), (0, 0), 0),
         ("LEFTPADDING", (1, 0), (1, 0), 22),
-        ("LINEBELOW", (0, 0), (-1, 0), 3, INK),
+        ("LINEBELOW", (0, 0), (-1, 0), 3, ACCENT),
         ("BOTTOMPADDING", (0, 0), (-1, -1), 6), ("TOPPADDING", (0, 0), (-1, -1), 6),
     ]))
     t.spaceBefore, t.spaceAfter = 10, 26
@@ -110,7 +111,7 @@ def table(rows: list[list], widths: list[float], center_from: int = 1) -> Table:
         data.append(cells)
     t = Table(data, colWidths=[COL_W * f for f in widths])
     style = [
-        ("BACKGROUND", (0, 0), (-1, 0), INK),
+        ("BACKGROUND", (0, 0), (-1, 0), ACCENT),
         ("LINEBELOW", (0, 1), (-1, -1), 0.8, RULE),
         ("LINEBELOW", (0, -1), (-1, -1), 2, INK),
         ("VALIGN", (0, 0), (-1, -1), "MIDDLE"),
@@ -127,7 +128,7 @@ def table(rows: list[list], widths: list[float], center_from: int = 1) -> Table:
 def callout(text: str) -> Table:
     t = Table([[p(text, "lead")]], colWidths=[COL_W])
     t.setStyle(TableStyle([
-        ("BACKGROUND", (0, 0), (-1, -1), CARD), ("LINEBEFORE", (0, 0), (0, -1), 8, INK),
+        ("BACKGROUND", (0, 0), (-1, -1), CARD), ("LINEBEFORE", (0, 0), (0, -1), 8, ACCENT),
         ("LEFTPADDING", (0, 0), (-1, -1), 28), ("RIGHTPADDING", (0, 0), (-1, -1), 24),
         ("TOPPADDING", (0, 0), (-1, -1), 20), ("BOTTOMPADDING", (0, 0), (-1, -1), 6),
     ]))
@@ -151,7 +152,8 @@ def validation_diagram() -> Drawing:
         for g in range(folds):
             test = g == r
             x = label_w + g * (cell_w + gap)
-            d.add(Rect(x, y, cell_w, cell_h, fillColor=INK if test else CARD, strokeColor=INK if test else SOFT,
+            d.add(Rect(x, y, cell_w, cell_h, fillColor=ACCENT if test else CARD,
+                       strokeColor=ACCENT if test else RULE,
                        strokeWidth=1.2))
             d.add(String(x + cell_w / 2, y + 12, "Test" if test else "Eğitim", fontName="Body-B" if test else BODY,
                          fontSize=18, fillColor=WHITE if test else DARK, textAnchor="middle"))
@@ -263,7 +265,7 @@ def column_two() -> list:
             ["Wooldridge", f"F({WO['df'][0]}; {WO['df'][1]}) = {num(WO['statistic'], 1)}", p_value(WO["p"]),
              "Seri korelasyon"],
             ["Değ. Wald", f"χ²({MW['df']}) = {thousands(MW['statistic'])}", p_value(MW["p"]), "Değişen varyans"],
-            ["Pesaran CD", f"CD = {num(CD['statistic'])}", p_value(CD["p"]), "Bağımlılık yok"],
+            ["Pesaran CD", f"CD = {num(CD['statistic'])}", p_value(CD["p"]), "H₀ reddedilemedi"],
         ], [0.27, 0.33, 0.14, 0.26], center_from=1),
         Spacer(1, 10),
         p("Eski veri, yeni veri: koşulsuz yakınsama", "h2"),
@@ -311,12 +313,12 @@ def column_three() -> list:
 
         section(7, "Sonuç"),
         *bullets([
-            "<b>Ortak bir düzeye yakınsama yok; her ülke kendi denge düzeyine yakınsıyor.</b>",
+            "<b>Ülke içindeki negatif gelir eğimi koşullu yakınsamayla uyumlu.</b>",
             f"Ülke etkileri kontrol edilince yarılanma süresi {round(speed['pooled']['half_life'])} yıldan "
             f"<b>{round(speed['fe']['half_life'])} yıla</b> iniyor (Nickell yanlılığına duyarlı).",
             f"Ülke içinde yatırım oranı 10 puan yüksekken büyüme yaklaşık "
             f"<b>{num(10 * coef(FE, 'investment')['estimate'], 1)} puan</b> yüksek; ilişki nedensel değil, koşullu.",
-            "Makine öğrenmesi tahmini sınırlı iyileştiriyor, aynı yakınsama örüntüsünü doğrusallık varsaymadan buluyor.",
+            "Ağaç modellerinde mutlak test hatası büyüme sapmalarının iki uç diliminde daha yüksek.",
         ]),
         p("<b>Sınırlılıklar.</b> Dinamik panel (Nickell) yanlılığı, yatırımın içselliği ve makine öğrenmesinin "
           "geriye dönük değerlendirilmesi. Sonraki adım: GMM tahmini ve zamana göre ayrılmış test.", "caption"),
@@ -382,7 +384,7 @@ def header(c: Canvas) -> float:
     c.drawCentredString(qx + size / 2, qy - 22, "Kod, veri ve sonuçlar")
 
     bottom = top - 340
-    c.setStrokeColor(INK)
+    c.setStrokeColor(ACCENT)
     c.setLineWidth(6)
     c.line(MARGIN, bottom, W - MARGIN, bottom)
     return bottom
@@ -410,7 +412,7 @@ def key_results(c: Canvas, top: float) -> float:
     cell = (W - 2 * MARGIN) / len(items)
     for i, (big, small) in enumerate(items):
         x = MARGIN + i * cell + 50
-        c.setFillColor(INK)
+        c.setFillColor(colors.HexColor(THEME["models"]["random_forest"]) if i == 3 else ACCENT)
         c.setFont(HEADING, 104)
         c.drawString(x, y + height - 124, big)
         para = Paragraph(small, ParagraphStyle("k", fontName=BODY, fontSize=24, leading=31, textColor=DARK))

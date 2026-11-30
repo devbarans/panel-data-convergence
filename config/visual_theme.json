@@ -1,0 +1,25 @@
+{
+  "ink": "#142D3D",
+  "text": "#304A58",
+  "muted": "#536A77",
+  "line": "#B9CDD7",
+  "grid": "#DAE6EC",
+  "tint": "#EDF4F7",
+  "accent": "#1A546C",
+  "warm": "#A44B21",
+  "models": {
+    "random_forest": "#1666A8",
+    "xgboost": "#C05216",
+    "lightgbm": "#087E64"
+  },
+  "econometric": {
+    "pooled": "#617285",
+    "fe": "#247482",
+    "re": "#775B9D"
+  },
+  "countries": {
+    "TUR": "#AC354A",
+    "KOR": "#2364AA",
+    "ARG": "#987021"
+  }
+}

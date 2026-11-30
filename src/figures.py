@@ -1,10 +1,10 @@
 """Draw the figures used in the report and the slides.
 
-Light theme, grayscale only. Series are told apart by line style, marker shape, hatching
-and direct labels instead of colour, so every figure survives black-and-white printing.
+Colour, line style, marker shape, hatching and labels distinguish series.
+Model colours are shared across the individual and comparative figures.
 Labels inside the figures are Turkish because the report and the slides are in Turkish.
 
-Input : data/raw/pwt110.csv, data/processed/*.csv, outputs/tables/*.csv (incl. ml_bootstrap.csv), outputs/results.json
+Input : data/raw/pwt110.csv, data/processed/*.csv, outputs/tables/*.csv, outputs/results.json
 Output: outputs/figures/*.png
 """
 import json
@@ -15,13 +15,19 @@ matplotlib.use("Agg")
 import matplotlib.pyplot as plt
 import numpy as np
 import pandas as pd
+from matplotlib.colors import to_rgba
 from matplotlib.ticker import FuncFormatter
 
 from paths import FIGURES, PROCESSED, RAW, RESULTS, ROOT, TABLES
 
 RESULT = json.loads(RESULTS.read_text(encoding="utf-8"))
+THEME = json.loads((ROOT / "config" / "visual_theme.json").read_text(encoding="utf-8"))
 
-BLACK, DARK, MID, LIGHT = "#111111", "#444444", "#7a7a7a", "#c4c4c4"
+BLACK, DARK, MID, LIGHT = (THEME[key] for key in ("ink", "text", "muted", "line"))
+ACCENT = THEME["accent"]
+ECON_COLORS = THEME["econometric"]
+COUNTRY_COLORS = THEME["countries"]
+ML_COLORS = THEME["models"]
 MODEL_LABELS = {"pooled": "Havuzlanmış EKK", "fe": "Sabit Etkiler", "re": "Rassal Etkiler"}
 
 plt.rcParams.update({
@@ -32,7 +38,7 @@ plt.rcParams.update({
     "xtick.color": BLACK, "ytick.color": BLACK, "xtick.labelsize": 13, "ytick.labelsize": 13,
     "text.color": BLACK, "axes.labelcolor": BLACK,
     "axes.spines.top": False, "axes.spines.right": False,
-    "axes.grid": True, "grid.color": "#e2e2e2", "grid.linewidth": 0.8,
+    "axes.grid": True, "grid.color": THEME["grid"], "grid.linewidth": 0.8,
     "legend.frameon": False, "legend.fontsize": 13,
 })
 
@@ -70,17 +76,19 @@ def turkey_korea() -> None:
     raw = pd.read_csv(RAW / "pwt110.csv")
     raw["per_capita"] = raw["rgdpe"] / raw["pop"] / 1000
     series = {
-        "KOR": ("Güney Kore", dict(color=BLACK, lw=2.6, ls="-")),
-        "TUR": ("Türkiye", dict(color=BLACK, lw=3.6, ls="-", marker="o", markevery=10, ms=8)),
-        "ARG": ("Arjantin", dict(color=MID, lw=2.4, ls="--")),
+        "KOR": ("Güney Kore", dict(lw=2.6, ls="-")),
+        "TUR": ("Türkiye", dict(lw=3.6, ls="-", marker="o", markevery=10, ms=8)),
+        "ARG": ("Arjantin", dict(lw=2.4, ls="--")),
     }
     fig, ax = plt.subplots(figsize=(11.5, 5.4))
     for code, (name, style) in series.items():
+        color = COUNTRY_COLORS[code]
         g = raw[(raw["countrycode"] == code) & (raw["year"] >= 1960)].dropna(subset=["per_capita"])
-        ax.plot(g["year"], g["per_capita"], **style)
+        ax.plot(g["year"], g["per_capita"], color=color, **style)
         last = g.iloc[-1]
         ax.annotate(f"{name}  {fmt(last['per_capita'], 1)}", (last["year"], last["per_capita"]),
-                    xytext=(8, 0), textcoords="offset points", va="center", fontsize=13, fontweight="bold")
+                    xytext=(8, 0), textcoords="offset points", va="center", fontsize=13, fontweight="bold",
+                    color=color)
     ax.set_yscale("log")
     ax.set_yticks([2, 5, 10, 20, 50])
     ax.yaxis.set_major_formatter(TICK_FORMAT)
@@ -102,13 +110,13 @@ def panel_structure(df: pd.DataFrame) -> None:
         g = df[df["country"] == code].sort_values("period")
         ax.plot(x, g["growth"], color=LIGHT, lw=1.6, marker=".", ms=6, zorder=2)
     mean = df.groupby("period")["growth"].mean()
-    ax.plot(x, mean.values, color=DARK, lw=2.6, ls="--", marker="s", ms=7, zorder=4)
+    ax.plot(x, mean.values, color=ACCENT, lw=2.6, ls="--", marker="s", ms=7, zorder=4)
     tur = df[df["country"] == "TUR"].sort_values("period")
-    ax.plot(x, tur["growth"], color=BLACK, lw=3.6, marker="o", ms=9, zorder=5)
+    ax.plot(x, tur["growth"], color=COUNTRY_COLORS["TUR"], lw=3.6, marker="o", ms=9, zorder=5)
     ax.annotate("Türkiye", (len(x) - 1, tur["growth"].iloc[-1]), xytext=(10, 0), textcoords="offset points",
-                va="center", fontsize=14, fontweight="bold")
+                va="center", fontsize=14, fontweight="bold", color=COUNTRY_COLORS["TUR"])
     ax.annotate(f"{RESULT['pwt11']['data']['N']} ülke ortalaması", (len(x) - 1, mean.iloc[-1]), xytext=(10, -2),
-                textcoords="offset points", va="center", fontsize=13, color=DARK, fontweight="bold")
+                textcoords="offset points", va="center", fontsize=13, color=ACCENT, fontweight="bold")
     ax.axhline(0, color=BLACK, lw=1)
     ax.set_xticks(list(x), [f"{p}–{str(p + 5)[2:]}" for p in periods], rotation=0, fontsize=11.5)
     ax.set_xlim(-0.3, len(x) + 1.6)
@@ -126,15 +134,16 @@ def pooled_vs_within(df: pd.DataFrame) -> None:
     x_dm = x - df.groupby("country")["ln_gdp0"].transform("mean")
     y_dm = y - df.groupby("country")["growth"].transform("mean")
     panels = [
-        (ax[0], x, y, "o", "-", "Havuzlanmış veri", "ln(Başlangıç GSYH)", "Yıllık büyüme (%)"),
-        (ax[1], x_dm, y_dm, "s", "--", "Ülke ortalamalarından sapmalar", "ln(Başlangıç GSYH) − ülke ort.",
+        (ax[0], x, y, "pooled", "o", "-", "Havuzlanmış veri", "ln(Başlangıç GSYH)", "Yıllık büyüme (%)"),
+        (ax[1], x_dm, y_dm, "fe", "s", "--", "Ülke ortalamalarından sapmalar", "ln(Başlangıç GSYH) − ülke ort.",
          "Büyüme − ülke ort."),
     ]
-    for a, xx, yy, marker, ls, title, xlabel, ylabel in panels:
+    for a, xx, yy, model, marker, ls, title, xlabel, ylabel in panels:
+        color = ECON_COLORS[model]
         slope, intercept = np.polyfit(xx, yy, 1)
-        a.scatter(xx, yy, s=14, color=MID, alpha=0.5, edgecolor="none", marker=marker)
+        a.scatter(xx, yy, s=14, color=color, alpha=0.4, edgecolor="none", marker=marker)
         xs = np.linspace(xx.min(), xx.max(), 50)
-        a.plot(xs, intercept + slope * xs, color=BLACK, lw=2.8, ls=ls)
+        a.plot(xs, intercept + slope * xs, color=color, lw=2.8, ls=ls)
         a.set_ylim(-16, 16)
         a.set_title(title)
         a.set_xlabel(xlabel)
@@ -149,8 +158,8 @@ def convergence() -> None:
     """Cross-section slope of every period; both data sources in one chart."""
     fig, ax = plt.subplots(figsize=(11.5, 5.2))
     for name, style, label in [
-        ("pwt5", dict(color=MID, lw=2.4, ls="--", marker="^", ms=10, mfc="white", mew=2), "PWT 5 (1991), 125 ülke"),
-        ("pwt11", dict(color=BLACK, lw=2.8, ls="-", marker="o", ms=9), "PWT 11.0 (2025), 129 ülke"),
+        ("pwt5", dict(color=THEME["warm"], lw=2.4, ls="--", marker="^", ms=10, mfc="white", mew=2), "PWT 5 (1991), 125 ülke"),
+        ("pwt11", dict(color=ACCENT, lw=2.8, ls="-", marker="o", ms=9), "PWT 11.0 (2025), 129 ülke"),
     ]:
         slopes = RESULT[name]["cross_section_slopes"]
         midpoints = [int(k) + 2.5 for k in slopes]
@@ -173,14 +182,16 @@ def coefficients() -> None:
     coef = pd.read_csv(TABLES / "coefficients_pwt11.csv")
     variables = [("ln_gdp0", "ln(Başlangıç GSYH)"), ("investment", "Yatırım oranı"),
                  ("pop_growth", "Nüfus artışı"), ("ln_hc0", "ln(Beşeri sermaye)")]
-    models = [("pooled", "o", "white"), ("fe", "s", BLACK), ("re", "^", LIGHT)]
+    models = [("pooled", "o"), ("fe", "s"), ("re", "^")]
     fig, axes = plt.subplots(1, 4, figsize=(15, 4.6), gridspec_kw={"wspace": 0.22})
     for ax, (variable, title) in zip(axes, variables):
-        for i, (model, marker, fill) in enumerate(models):
+        for i, (model, marker) in enumerate(models):
+            color = ECON_COLORS[model]
             r = coef[(coef["model"] == model) & (coef["variable"] == variable)].iloc[0]
             ax.errorbar(r["estimate"], 3 - i,
                         xerr=[[r["estimate"] - r["ci_lower"]], [r["ci_upper"] - r["estimate"]]],
-                        fmt=marker, ms=12, color=BLACK, mfc=fill, mec=BLACK, mew=1.8, elinewidth=2.2,
+                        fmt=marker, ms=12, color=color, mfc="white" if model == "pooled" else color,
+                        mec=color, mew=1.8, elinewidth=2.2,
                         capsize=5, label=MODEL_LABELS[model])
         ax.axvline(0, color=BLACK, lw=1.3, ls=":")
         ax.set_title(title, fontsize=14, loc="center")
@@ -200,7 +211,7 @@ def coefficients() -> None:
 def panel_length() -> None:
     t = pd.DataFrame(RESULT["pwt11"]["panel_length_effect"])
     fig, ax = plt.subplots(figsize=(10.5, 5))
-    ax.errorbar(t["T"], t["estimate"], yerr=1.96 * t["std_error"], fmt="o-", color=BLACK, ms=9, lw=2.4,
+    ax.errorbar(t["T"], t["estimate"], yerr=1.96 * t["std_error"], fmt="o-", color=ECON_COLORS["fe"], ms=9, lw=2.4,
                 capsize=5, mfc="white", mew=2)
     for _, r in t.iterrows():
         ax.annotate(fmt(r["estimate"]), (r["T"], r["estimate"]), xytext=(12, -2), textcoords="offset points",
@@ -219,10 +230,10 @@ def turkey() -> None:
     x = np.arange(len(t))
     w = 0.38
     fig, ax = plt.subplots(figsize=(12, 5.4))
-    ax.bar(x - w / 2, t["growth"], w, color=BLACK, edgecolor=BLACK, label="Gerçekleşen")
-    ax.bar(x + w / 2, t["fitted"], w, color="white", edgecolor=BLACK, hatch="///", lw=1.4,
+    ax.bar(x - w / 2, t["growth"], w, color=COUNTRY_COLORS["TUR"], edgecolor=BLACK, label="Gerçekleşen")
+    ax.bar(x + w / 2, t["fitted"], w, color=THEME["tint"], edgecolor=ECON_COLORS["fe"], hatch="///", lw=1.4,
            label="Sabit etkiler modeli")
-    ax.plot(x, t["sample_mean"], color=DARK, lw=2, ls="--", marker="D", ms=6, label="Tüm ülkelerin ortalaması")
+    ax.plot(x, t["sample_mean"], color=ACCENT, lw=2, ls="--", marker="D", ms=6, label="Tüm ülkelerin ortalaması")
     ax.axhline(0, color=BLACK, lw=1.1)
     for xi, g in zip(x, t["growth"]):
         ax.text(xi - w / 2, g + (0.15 if g >= 0 else -0.45), fmt(g, 1), ha="center", fontsize=11.5,
@@ -240,11 +251,13 @@ def turkey() -> None:
 def fixed_effect_distribution() -> None:
     e = pd.read_csv(TABLES / "country_fixed_effects.csv")
     fig, ax = plt.subplots(figsize=(10.5, 5))
-    ax.hist(e["fixed_effect_deviation"], bins=20, color=LIGHT, edgecolor=BLACK, lw=1.2, hatch="//")
+    ax.hist(e["fixed_effect_deviation"], bins=20, color=THEME["tint"], edgecolor=ECON_COLORS["fe"], lw=1.2,
+            hatch="//")
     ax.axvline(0, color=BLACK, lw=2.4, ls="--")
     tur = float(e.loc[e["country"] == "TUR", "fixed_effect_deviation"].iloc[0])
     ax.annotate("Türkiye", (tur, 0), xytext=(tur, ax.get_ylim()[1] * 0.75), ha="center",
-                fontsize=13, fontweight="bold", arrowprops=dict(arrowstyle="-|>", color=BLACK, lw=1.6))
+                fontsize=13, fontweight="bold", color=COUNTRY_COLORS["TUR"],
+                arrowprops=dict(arrowstyle="-|>", color=COUNTRY_COLORS["TUR"], lw=1.6))
     ax.set_xlabel("Ülke sabit etkisinin ortalamadan farkı (yüzde puan)")
     ax.set_ylabel("Ülke sayısı")
     ax.set_title("Ülke sabit etkilerinin dağılımı")
@@ -260,15 +273,14 @@ ML_TASKS = {"level": "Düzey: büyümenin kendisi", "within": "Ülke içi: ülke
 ML_LINEAR = {"level": ("pooled_ols", "Havuzlanmış EKK"), "within": ("fe_ols", "Ülke içi EKK (FE)")}
 ML_MODELS = {"random_forest": "Random Forest", "xgboost": "XGBoost", "lightgbm": "LightGBM"}
 ML_BAR_STYLE = {
-    "linear": dict(color="white", edgecolor=BLACK, hatch="///", lw=1.4),
-    "random_forest": dict(color=BLACK, edgecolor=BLACK, lw=1.4),
-    "xgboost": dict(color=MID, edgecolor=BLACK, lw=1.4),
-    "lightgbm": dict(color=LIGHT, edgecolor=BLACK, hatch="..", lw=1.4),
+    "linear": dict(color=THEME["tint"], edgecolor=ECON_COLORS["pooled"], hatch="///", lw=1.4),
+    **{model: dict(color=to_rgba(ML_COLORS[model], 0.55), edgecolor=ML_COLORS[model], hatch=hatch, lw=1.3)
+       for model, hatch in zip(ML_MODELS, ("", "//", ".."))},
 }
 ML_LINE_STYLE = {
-    "random_forest": dict(color=BLACK, lw=2.8, ls="-", marker="o", ms=6, markevery=4),
-    "xgboost": dict(color=DARK, lw=2.4, ls="--", marker="s", ms=6, markevery=4),
-    "lightgbm": dict(color=MID, lw=2.4, ls="-.", marker="^", ms=7, markevery=4, mfc="white", mew=1.8),
+    "random_forest": dict(color=ML_COLORS["random_forest"], lw=2.8, ls="-", marker="o", ms=6, markevery=4),
+    "xgboost": dict(color=ML_COLORS["xgboost"], lw=2.4, ls="--", marker="s", ms=6, markevery=4),
+    "lightgbm": dict(color=ML_COLORS["lightgbm"], lw=2.4, ls="-.", marker="^", ms=7, markevery=4, mfc="white", mew=1.8),
 }
 FEATURE_LABELS = {"ln_gdp0": "ln(Başlangıç GSYH)", "investment": "Yatırım oranı", "pop_growth": "Nüfus artışı",
                   "ln_hc0": "ln(Beşeri sermaye)", "period": "Dönem", "landlocked": "Denize kıyısız"}
@@ -288,9 +300,6 @@ def ml_performance() -> None:
             endpoint = p["r2"]
             spread = p["r2_fold_sd"]
             ax.errorbar(endpoint, y, xerr=spread, color=BLACK, capsize=4, lw=1.5, zorder=3)
-            if style == "random_forest":
-                ax.plot([endpoint - spread, endpoint], [y, y], color="white", lw=1.5, zorder=4)
-                ax.plot(endpoint - spread, y, marker="|", color="white", ms=8, mew=1.5, zorder=4)
             ax.text(p["r2"] + p["r2_fold_sd"] + 0.008, y, fmt(p["r2"], 3), va="center", fontsize=13,
                     fontweight="bold")
         ax.set_yticks(range(len(names)), [label for _, label, _ in reversed(names)])
@@ -388,18 +397,19 @@ def ml_inference() -> None:
         y -= 0.85
         for name, label in ML_MODELS.items():
             r = rows[(task, name)]
+            color = ML_COLORS[name]
             data = boot[(boot["task"] == task) & (boot["model"] == name)]["delta_r2"].to_numpy()
             violin = ax.violinplot([data], positions=[y], orientation="horizontal", widths=0.78,
                                    showextrema=False)
             for body in violin["bodies"]:
-                body.set_facecolor(LIGHT)
-                body.set_edgecolor(MID)
+                body.set_facecolor(to_rgba(color, 0.24))
+                body.set_edgecolor(color)
                 body.set_linewidth(1)
-                body.set_alpha(1)
+                body.set_alpha(None)
             excludes_zero = r["delta_r2_lo"] > 0 or r["delta_r2_hi"] < 0
-            ax.hlines(y, r["delta_r2_lo"], r["delta_r2_hi"], color=BLACK, lw=3.2, zorder=3)
-            ax.plot(r["delta_r2"], y, "o", ms=12, mec=BLACK, mew=2, zorder=4,
-                    mfc=BLACK if excludes_zero else "white")
+            ax.hlines(y, r["delta_r2_lo"], r["delta_r2_hi"], color=color, lw=3.2, zorder=3)
+            ax.plot(r["delta_r2"], y, "o", ms=12, mec=color, mew=2, zorder=4,
+                    mfc=color if excludes_zero else "white")
             sign = "+" if r["delta_r2"] > 0 else ""
             ax.text(columns["delta"], y, f"{sign}{fmt(r['delta_r2'], 3)}", transform=ax.get_yaxis_transform(),
                     va="center", fontsize=15.5, fontweight="bold")
@@ -446,13 +456,14 @@ def ml_folds() -> None:
         base = ml[task]["performance"][linear]["r2_folds"]
         for j, (name, label) in enumerate(ML_MODELS.items()):
             model = ml[task]["performance"][name]["r2_folds"]
+            color = ML_COLORS[name]
             x0, x1 = 3 * j, 3 * j + 1.5
             for a, b in zip(base, model):
                 better = b > a
-                ax.plot([x0, x1], [a, b], color=BLACK if better else MID, lw=2 if better else 1.6,
+                ax.plot([x0, x1], [a, b], color=color if better else MID, lw=2 if better else 1.6,
                         ls="-" if better else "--", zorder=2)
                 ax.plot(x0, a, "s", ms=9, mfc="white", mec=BLACK, mew=1.6, zorder=3)
-                ax.plot(x1, b, "o", ms=9, mfc=BLACK, mec=BLACK, zorder=3)
+                ax.plot(x1, b, "o", ms=9, mfc=color, mec=color, zorder=3)
             wins = sum(b > a for a, b in zip(base, model))
             ax.text((x0 + x1) / 2, 0.37, f"{wins}/{folds}", ha="center", fontsize=16, fontweight="bold")
         ax.set_xticks([3 * j + 0.75 for j in range(3)], list(ML_MODELS.values()), fontsize=13.5)
@@ -473,6 +484,79 @@ def ml_folds() -> None:
     save(fig, "13_ml_folds.png")
 
 
+def ml_model_profiles(within: pd.DataFrame) -> None:
+    """Compare observed and held-out within-country growth for each tree model."""
+    turkey = within.loc[within["country"].eq("TUR")].sort_values("period")
+    years = turkey["period"].to_numpy()
+    turkey_limit = np.ceil(turkey[["y", *ML_MODELS]].abs().max().max() + 0.5)
+    limit = 10
+    ticks = np.linspace(-limit, limit, 5)
+
+    for number, (model, name) in enumerate(ML_MODELS.items(), start=14):
+        color = ML_COLORS[model]
+        fig, (observed, example) = plt.subplots(1, 2, figsize=(13.2, 4.55),
+                                                gridspec_kw={"width_ratios": [1, 1.34]},
+                                                layout="constrained")
+        shown = within[["y", model]].abs().le(limit).all(axis=1)
+        observed.scatter(within.loc[shown, "y"], within.loc[shown, model], s=16,
+                         color=color, alpha=0.32, linewidths=0, zorder=3)
+        observed.plot([-limit, limit], [-limit, limit], ls="--", color=MID, lw=1.5, label="Bire bir uyum")
+        observed.set(xlim=(-limit, limit), ylim=(-limit, limit), xticks=ticks,
+                     yticks=ticks, xlabel="Gerçekleşen sapma (yüzde puan)",
+                     ylabel="Tahmin edilen sapma (yüzde puan)")
+        observed.set_aspect("equal")
+        observed.set_title("Test ülkeleri", loc="center", fontsize=16, pad=10)
+        observed.legend(loc="upper left", fontsize=11)
+
+        example.axhline(0, color=MID, lw=1.0, zorder=2)
+        example.plot(years, turkey["y"], color=BLACK, marker="o", lw=2.5, ms=6, label="Gerçekleşen")
+        example.plot(years, turkey[model], color=color, marker="s", mfc="white", mew=1.5,
+                     ls="--", lw=2.1, ms=6, label="Tahmin edilen")
+        example.set(ylim=(-turkey_limit, turkey_limit), xlabel="Beş yıllık dönemin başlangıcı",
+                    ylabel="Büyüme sapması (yüzde puan)")
+        example.set_xticks(years, [str(year) for year in years], fontsize=11)
+        example.set_title("Türkiye · test ülkesi örneği", fontsize=16, pad=10)
+        example.legend(loc="upper right", fontsize=11, ncol=2)
+        example.grid(axis="x", visible=False)
+
+        comma_ticks(observed)
+        comma_ticks(example, x=False)
+        count = f"{shown.sum():,} / {len(within):,}".replace(",", ".")
+        fig.suptitle(f"{name} · Ülke içi büyüme sapmaları", fontsize=17, fontweight="bold", color=color)
+        fig.supxlabel(f"Sol grafik ±{limit} yüzde puan aralığını gösterir ({count} gözlem). "
+                      "Performans ölçütleri tüm test gözlemlerinden hesaplanır.", fontsize=12, color=DARK)
+        save(fig, f"{number:02d}_ml_{model}.png")
+
+
+def ml_errors_by_growth(within: pd.DataFrame) -> None:
+    """Summarize signed and absolute held-out errors by observed growth quintile."""
+    quintiles = pd.qcut(within["y"], 5, labels=False)
+    errors = within[list(ML_MODELS)].sub(within["y"], axis=0)
+    signed_mean = errors.groupby(quintiles).mean()
+    mean_absolute = errors.abs().groupby(quintiles).mean()
+
+    fig, axes = plt.subplots(1, 2, figsize=(13.8, 5.1))
+    groups = np.arange(5)
+    width = 0.23
+    labels = ["En düşük\n%20", "2. dilim", "3. dilim", "4. dilim", "En yüksek\n%20"]
+    for ax, values, title in zip(axes, (signed_mean, mean_absolute),
+                                 ("Ortalama hata (tahmin − gerçekleşen)", "Ortalama mutlak hata")):
+        for index, (model, label) in enumerate(ML_MODELS.items()):
+            ax.bar(groups + (index - 1) * width, values[model], width, label=label, **ML_BAR_STYLE[model])
+        ax.axhline(0, color=BLACK, linewidth=1.1)
+        ax.set_xticks(groups, labels, fontsize=12)
+        ax.set_title(title, fontsize=15)
+        ax.set_ylabel("Yüzde puan")
+        comma_ticks(ax, x=False)
+
+    fig.suptitle("Test hataları · gerçekleşen ülke içi büyüme sapmalarına göre",
+                 x=0.02, ha="left", fontsize=17, fontweight="bold")
+    handles, names = axes[0].get_legend_handles_labels()
+    fig.legend(handles, names, loc="lower center", ncol=3, bbox_to_anchor=(0.5, 0.005))
+    fig.tight_layout(rect=(0, 0.10, 1, 0.93))
+    save(fig, "17_ml_errors_by_growth.png")
+
+
 def main() -> None:
     df = pd.read_csv(PROCESSED / "panel_pwt11.csv")
     turkey_korea()
@@ -488,6 +572,10 @@ def main() -> None:
     ml_partial_dependence()
     ml_inference()
     ml_folds()
+    predictions = pd.read_csv(TABLES / "ml_predictions.csv")
+    within = predictions.loc[predictions["task"].eq("within")]
+    ml_model_profiles(within)
+    ml_errors_by_growth(within)
 
 
 if __name__ == "__main__":

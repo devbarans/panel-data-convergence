@@ -1,6 +1,6 @@
 """Build the written report (PDF).
 
-The Turkish report uses the saved analysis results and grayscale figures.
+The Turkish report uses the saved analysis results and the shared colour palette.
 
 Input : outputs/results.json, outputs/figures/*.png, config/authors.json (optional)
 Output: report/panel_data_report.pdf
@@ -25,6 +25,7 @@ from paths import FIGURES, REPORT, RESULTS, ROOT
 
 COVER = load_authors()
 RESULT = json.loads(RESULTS.read_text(encoding="utf-8"))
+THEME = json.loads((ROOT / "config" / "visual_theme.json").read_text(encoding="utf-8"))
 S, K = RESULT["pwt11"], RESULT["pwt5"]
 OLS, FE, RE = "pooled", "fe", "re"
 
@@ -49,12 +50,14 @@ def register_fonts() -> tuple[str, str]:
 
 
 BODY, HEADING = register_fonts()
-BLACK, DARK, MID, LIGHT, SHADE = (colors.HexColor(h) for h in ("#111111", "#333333", "#6b6b6b", "#bdbdbd", "#f0f0f0"))
+BLACK, DARK, MID, LIGHT, SHADE, ACCENT = (
+    colors.HexColor(THEME[key]) for key in ("ink", "text", "muted", "line", "tint", "accent")
+)
 
 STYLES = {
     "body": ParagraphStyle("body", fontName=BODY, fontSize=11, leading=15.5, alignment=TA_JUSTIFY,
                            textColor=BLACK, spaceAfter=7),
-    "h1": ParagraphStyle("h1", fontName=HEADING, fontSize=17, leading=21, textColor=BLACK, spaceBefore=6, spaceAfter=8,
+    "h1": ParagraphStyle("h1", fontName=HEADING, fontSize=17, leading=21, textColor=ACCENT, spaceBefore=6, spaceAfter=8,
                          keepWithNext=1),
     "h2": ParagraphStyle("h2", fontName=HEADING, fontSize=13, leading=17, textColor=BLACK, spaceBefore=8, spaceAfter=5,
                          keepWithNext=1),
@@ -124,7 +127,7 @@ def table(rows: list[list], col_cm: list[float], align: list[str] | None = None,
         data.append(cells)
     t = Table(data, colWidths=[w * cm for w in col_cm], repeatRows=1)
     style = [
-        ("BACKGROUND", (0, 0), (-1, 0), BLACK),
+        ("BACKGROUND", (0, 0), (-1, 0), ACCENT),
         ("GRID", (0, 0), (-1, -1), 0.6, MID),
         ("VALIGN", (0, 0), (-1, -1), "MIDDLE"),
         ("TOPPADDING", (0, 0), (-1, -1), 4),
@@ -140,7 +143,7 @@ def table(rows: list[list], col_cm: list[float], align: list[str] | None = None,
 
 def note_box(text: str) -> Table:
     t = Table([[para(text, "body")]], colWidths=[16 * cm])
-    t.setStyle(TableStyle([("BOX", (0, 0), (-1, -1), 1.2, BLACK), ("BACKGROUND", (0, 0), (-1, -1), SHADE),
+    t.setStyle(TableStyle([("BOX", (0, 0), (-1, -1), 1.2, ACCENT), ("BACKGROUND", (0, 0), (-1, -1), SHADE),
                            ("LEFTPADDING", (0, 0), (-1, -1), 10), ("RIGHTPADDING", (0, 0), (-1, -1), 10),
                            ("TOPPADDING", (0, 0), (-1, -1), 8), ("BOTTOMPADDING", (0, 0), (-1, -1), 2)]))
     return t
@@ -161,7 +164,7 @@ def footer(c, doc):
 def cover(c, doc):
     c.saveState()
     w, h = A4
-    c.setFillColor(BLACK)
+    c.setFillColor(ACCENT)
     c.rect(0, h - 1.2 * cm, w, 1.2 * cm, stroke=0, fill=1)
     c.setFont("Body-B", 10.5)
     c.setFillColor(MID)
@@ -588,6 +591,14 @@ def content() -> list:
     story.append(figure("11_ml_partial_dependence.png", 16,
                         "<b>Şekil 10.</b> Başlangıç gelirinin kısmi bağımlılık eğrileri (merkezlenmiş) ve doğrusal "
                         "modelin eğimi. Eğriler 5. ve 95. yüzdelikler arasında çizilmiştir."))
+    story.append(para("9.5. Büyüme dilimlerine göre tahmin hatası", "h2"))
+    story.append(para(
+        "Ülke içi test gözlemleri, gerçekleşen büyüme sapmasına göre beş eşit gruba ayrıldı. En düşük dilimde "
+        "üç model de ortalamada gerçekleşenin üstünde, en yüksek dilimde gerçekleşenin altında tahmin verdi. "
+        "Mutlak hata, üç modelde de iki uç dilimde daha yüksek. Bu karşılaştırma gözlenmiş dönemleri betimliyor."))
+    story.append(figure("17_ml_errors_by_growth.png", 16,
+                        "<b>Şekil 11.</b> Gerçekleşen büyüme sapmasının beş diliminde test hataları. "
+                        "Sol panel hata yönünü, sağ panel ortalama mutlak hatayı gösteriyor."))
 
     # 10 -----------------------------------------------------------------
     limitations = bullets([
