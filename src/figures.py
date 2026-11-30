@@ -4,7 +4,7 @@ Light theme, grayscale only. Series are told apart by line style, marker shape, 
 and direct labels instead of colour, so every figure survives black-and-white printing.
 Labels inside the figures are Turkish because the report and the slides are in Turkish.
 
-Input : data/raw/pwt110.csv, data/processed/*.csv, outputs/tables/*.csv, outputs/results.json
+Input : data/raw/pwt110.csv, data/processed/*.csv, outputs/tables/*.csv (incl. ml_bootstrap.csv), outputs/results.json
 Output: outputs/figures/*.png
 """
 import json
@@ -362,6 +362,117 @@ def ml_partial_dependence() -> None:
     save(fig, "11_ml_partial_dependence.png")
 
 
+def p_label(p: float) -> str:
+    return "< 0,001" if p < 0.001 else fmt(p, 3)
+
+
+def ml_inference() -> None:
+    """Forest plot of the R2 gain over the linear benchmark.
+
+    For every task and tree model: the country-cluster bootstrap distribution of the gain
+    (violin), its 95% interval (bar) and the point estimate. The table on the right gives
+    the interval, the clustered Diebold-Mariano p value, the Holm-adjusted p value and the
+    number of test folds the model wins.
+    """
+    rows = {(r["task"], r["model"]): r for r in RESULT["pwt11"]["ml_inference"]["rows"]}
+    boot = pd.read_csv(TABLES / "ml_bootstrap.csv")
+    folds = RESULT["pwt11"]["ml"]["outer_folds"]
+    groups = [("within", "Ülke içi görev · karşılaştırma: Ülke içi EKK (FE)"),
+              ("level", "Düzey görevi · karşılaştırma: Havuzlanmış EKK")]
+    fig, ax = plt.subplots(figsize=(15, 5.9))
+    fig.subplots_adjust(left=0.125, right=0.53, top=0.80, bottom=0.17)
+    columns = {"delta": 1.04, "p": 1.70, "holm": 1.90, "wins": 2.12}
+    y, ticks, labels, headers = 0, [], [], []
+    for gi, (task, title) in enumerate(groups):
+        headers.append((y, title))
+        y -= 0.85
+        for name, label in ML_MODELS.items():
+            r = rows[(task, name)]
+            data = boot[(boot["task"] == task) & (boot["model"] == name)]["delta_r2"].to_numpy()
+            violin = ax.violinplot([data], positions=[y], orientation="horizontal", widths=0.78,
+                                   showextrema=False)
+            for body in violin["bodies"]:
+                body.set_facecolor(LIGHT)
+                body.set_edgecolor(MID)
+                body.set_linewidth(1)
+                body.set_alpha(1)
+            excludes_zero = r["delta_r2_lo"] > 0 or r["delta_r2_hi"] < 0
+            ax.hlines(y, r["delta_r2_lo"], r["delta_r2_hi"], color=BLACK, lw=3.2, zorder=3)
+            ax.plot(r["delta_r2"], y, "o", ms=12, mec=BLACK, mew=2, zorder=4,
+                    mfc=BLACK if excludes_zero else "white")
+            sign = "+" if r["delta_r2"] > 0 else ""
+            ax.text(columns["delta"], y, f"{sign}{fmt(r['delta_r2'], 3)}", transform=ax.get_yaxis_transform(),
+                    va="center", fontsize=15.5, fontweight="bold")
+            ax.text(columns["delta"] + 0.21, y, f"[{fmt(r['delta_r2_lo'], 3)}; {fmt(r['delta_r2_hi'], 3)}]",
+                    transform=ax.get_yaxis_transform(), va="center", fontsize=15.5)
+            for key, value in [("p", p_label(r["p"])), ("holm", p_label(r["p_holm"])),
+                               ("wins", f"{int(r['fold_wins'])}/{folds}")]:
+                ax.text(columns[key], y, value, transform=ax.get_yaxis_transform(), va="center", fontsize=15.5)
+            ticks.append(y)
+            labels.append(label)
+            y -= 1
+        y -= 0.35 if gi == 0 else 0
+    ax.axvline(0, color=BLACK, lw=1.4, ls="--", zorder=2)
+    ax.set_yticks(ticks, labels, fontsize=15.5)
+    ax.set_ylim(y + 0.45, 0.75)
+    for hy, title in headers:
+        ax.text(0.01, hy - 0.15, title, transform=ax.get_yaxis_transform(), fontsize=15, fontweight="bold",
+                va="center", ha="left", zorder=5, bbox=dict(facecolor="white", edgecolor="none", pad=2))
+        ax.axhline(hy - 0.45, color=LIGHT, lw=1)
+    lo = min(r["delta_r2_lo"] for r in rows.values() if r.get("p") is not None)
+    hi = max(r["delta_r2_hi"] for r in rows.values() if r.get("p") is not None)
+    ax.set_xlim(lo - 0.06, hi + 0.06)
+    ax.grid(axis="y", visible=False)
+    ax.set_xlabel("ΔR²: ağaç modeli − doğrusal model (test ülkeleri)")
+    ax.xaxis.set_major_formatter(TICK_FORMAT)
+    for col, head in [(columns["delta"], "ΔR²   [%95 GA]"), (columns["p"], "p"), (columns["holm"], "Holm p"),
+                      (columns["wins"], "Kat")]:
+        ax.text(col, 1.02, head, transform=ax.transAxes, fontsize=14.5, color=DARK, fontweight="bold", va="bottom")
+    fig.text(0.125, 0.935, "Ağaç modelleri doğrusal modelden ne kadar iyi?", fontsize=19, fontweight="bold")
+    fig.text(0.125, 0.875, "Nokta: ΔR² · çubuk: %95 küme bootstrap aralığı · gölge: 2.000 bootstrap çekilişi · "
+             "dolu nokta: aralık sıfırı içermiyor", fontsize=14, color=DARK)
+    fig.text(0.125, 0.015, "p: kümelenmiş Diebold–Mariano testi (129 ülke) · Holm p: altı karşılaştırma için düzeltilmiş · "
+             "Kat: doğrusal modeli geçtiği test grubu", fontsize=13.5, color=MID)
+    save(fig, "12_ml_inference.png")
+
+
+def ml_folds() -> None:
+    """Paired fold-level R2: each line joins the linear model and a tree model in one test fold."""
+    ml = RESULT["pwt11"]["ml"]["tasks"]
+    folds = RESULT["pwt11"]["ml"]["outer_folds"]
+    fig, axes = plt.subplots(1, 2, figsize=(14, 5.4), sharey=True)
+    for ax, task in zip(axes, ["within", "level"]):
+        linear, linear_label = ML_LINEAR[task]
+        base = ml[task]["performance"][linear]["r2_folds"]
+        for j, (name, label) in enumerate(ML_MODELS.items()):
+            model = ml[task]["performance"][name]["r2_folds"]
+            x0, x1 = 3 * j, 3 * j + 1.5
+            for a, b in zip(base, model):
+                better = b > a
+                ax.plot([x0, x1], [a, b], color=BLACK if better else MID, lw=2 if better else 1.6,
+                        ls="-" if better else "--", zorder=2)
+                ax.plot(x0, a, "s", ms=9, mfc="white", mec=BLACK, mew=1.6, zorder=3)
+                ax.plot(x1, b, "o", ms=9, mfc=BLACK, mec=BLACK, zorder=3)
+            wins = sum(b > a for a, b in zip(base, model))
+            ax.text((x0 + x1) / 2, 0.37, f"{wins}/{folds}", ha="center", fontsize=16, fontweight="bold")
+        ax.set_xticks([3 * j + 0.75 for j in range(3)], list(ML_MODELS.values()), fontsize=13.5)
+        ax.set_xlim(-0.6, 8.1)
+        ax.set_ylim(-0.02, 0.41)
+        ax.grid(axis="x", visible=False)
+        ax.set_title(f"{ML_TASKS[task]}\nkarşılaştırma: {linear_label}", fontsize=14.5)
+        ax.yaxis.set_major_formatter(TICK_FORMAT)
+    axes[0].set_ylabel("Test grubundaki R²")
+    handles = [plt.Line2D([], [], marker="s", ls="", ms=9, mfc="white", mec=BLACK, label="Doğrusal model"),
+               plt.Line2D([], [], marker="o", ls="", ms=9, mfc=BLACK, mec=BLACK, label="Ağaç modeli"),
+               plt.Line2D([], [], color=BLACK, lw=2, label="Ağaç modeli daha iyi"),
+               plt.Line2D([], [], color=MID, lw=1.6, ls="--", label="Doğrusal model daha iyi")]
+    fig.legend(handles=handles, loc="lower center", ncol=4, bbox_to_anchor=(0.5, -0.02), fontsize=13)
+    fig.suptitle("Beş test grubunun her birinde doğrusal model ile ağaç modeli", fontsize=16, fontweight="bold",
+                 x=0.01, ha="left")
+    fig.tight_layout(rect=(0, 0.07, 1, 1))
+    save(fig, "13_ml_folds.png")
+
+
 def main() -> None:
     df = pd.read_csv(PROCESSED / "panel_pwt11.csv")
     turkey_korea()
@@ -375,6 +486,8 @@ def main() -> None:
     ml_performance()
     ml_importance()
     ml_partial_dependence()
+    ml_inference()
+    ml_folds()
 
 
 if __name__ == "__main__":

@@ -17,8 +17,9 @@ the sampling of countries alone would produce.
   Fold view             In how many of the five outer folds the model beats the benchmark.
 
 Input : outputs/tables/ml_predictions.csv, outputs/results.json
-Output: printed report, outputs/ml_inference.txt (the same text, shown on a slide),
-        outputs/tables/ml_inference.csv and an "ml_inference" block in outputs/results.json
+Output: printed report, outputs/tables/ml_inference.csv, outputs/tables/ml_bootstrap.csv (the
+        bootstrap distribution of the R2 gain, drawn in figures.py) and an "ml_inference"
+        block in outputs/results.json
 """
 import json
 
@@ -26,7 +27,7 @@ import numpy as np
 import pandas as pd
 from scipy import stats
 
-from paths import OUTPUTS, RESULTS, TABLES
+from paths import RESULTS, TABLES
 
 SEED = 42
 BOOTSTRAP = 2000
@@ -51,7 +52,6 @@ def rmse(y: np.ndarray, f: np.ndarray) -> np.ndarray:
     return np.sqrt(((y - f) ** 2).mean((-2, -1)))
 
 
-# --- slide excerpt: begin ---
 def compare(frame, linear, model, draws):
     """Tree model vs. linear benchmark on held-out countries."""
     y = panel(frame, "y")
@@ -65,8 +65,7 @@ def compare(frame, linear, model, draws):
     # Country-cluster bootstrap: resample countries with all their periods
     delta = r2(y[draws], f_mod[draws]) - r2(y[draws], f_lin[draws])
     low, high = np.percentile(delta, [2.5, 97.5])
-    return r2(y, f_mod) - r2(y, f_lin), low, high, t, p
-# --- slide excerpt: end ---
+    return r2(y, f_mod) - r2(y, f_lin), low, high, t, p, delta
 
 
 def holm(p: list[float]) -> list[float]:
@@ -89,7 +88,7 @@ def main() -> None:
     countries = predictions["country"].nunique()
     draws = np.random.default_rng(SEED).integers(0, countries, size=(BOOTSTRAP, countries))
 
-    rows = []
+    rows, bootstrap = [], []
     for task, frame in predictions.groupby("task", sort=False):
         linear = LINEAR[task]
         y = panel(frame, "y")
@@ -102,7 +101,8 @@ def main() -> None:
                    "rmse_lo": np.percentile(boot_rmse, 2.5), "rmse_hi": np.percentile(boot_rmse, 97.5),
                    "r2": float(r2(y, f)), "r2_lo": np.percentile(boot_r2, 2.5), "r2_hi": np.percentile(boot_r2, 97.5)}
             if name in MODELS:
-                delta, low, high, t, p = compare(frame, linear, name, draws)
+                delta, low, high, t, p, boot_delta = compare(frame, linear, name, draws)
+                bootstrap.append(pd.DataFrame({"task": task, "model": name, "delta_r2": boot_delta}))
                 row.update({"delta_r2": float(delta), "delta_r2_lo": low, "delta_r2_hi": high, "dm_t": float(t),
                             "p": float(p), "fold_wins": int((fold_r2(name) > fold_r2(linear)).sum())})
             rows.append(row)
@@ -112,7 +112,7 @@ def main() -> None:
 
     # ---------------------------------------------------------------- report
     n_obs = len(predictions) // predictions["task"].nunique()
-    lines = [  # console report; also shown verbatim on a slide
+    lines = [
         "MAKİNE ÖĞRENMESİ · İSTATİSTİKSEL KARŞILAŞTIRMA",
         f"Doğrulama : ülkeye göre gruplanmış {folds} katlı iç içe çapraz doğrulama, "
         f"N = {countries} ülke, {n_obs:,} gözlem".replace(f"{n_obs:,}", f"{n_obs:,}".replace(",", ".")),
@@ -141,7 +141,7 @@ def main() -> None:
     report = "\n".join(lines)
     print(report)
 
-    (OUTPUTS / "ml_inference.txt").write_text(report + "\n", encoding="utf-8")
+    pd.concat(bootstrap).to_csv(TABLES / "ml_bootstrap.csv", index=False)
     table.to_csv(TABLES / "ml_inference.csv", index=False)
     results["pwt11"]["ml_inference"] = {
         "bootstrap": BOOTSTRAP, "seed": SEED,

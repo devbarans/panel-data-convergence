@@ -290,33 +290,20 @@ Model farklarının, test ülkelerinin seçiminden doğan şansla açıklanıp a
 - **Eşleştirilmiş test.** Kümelenmiş Diebold–Mariano testi. Her ülke için doğrusal model ile ağaç modelinin hata kareleri farkının ortalaması alınır; H₀: ortalama fark sıfır, 129 ülke üzerinden iki yönlü t testi (Diebold ve Mariano, 1995).
 - **Çoklu test.** Altı model–karşılaştırma çifti için Holm düzeltmesi (Holm, 1979).
 
-`python src/ml_inference.py` çıktısı:
+![Ağaç modellerinin R² kazancı: bootstrap dağılımı, %95 aralık ve p değerleri](docs/figures/12_ml_inference.png)
 
-```text
-MAKİNE ÖĞRENMESİ · İSTATİSTİKSEL KARŞILAŞTIRMA
-Doğrulama : ülkeye göre gruplanmış 5 katlı iç içe çapraz doğrulama, N = 129 ülke, 1.290 gözlem
-Aralıklar : %95, ülke düzeyinde küme bootstrap (B = 2000)
-Test      : kümelenmiş Diebold-Mariano, H0: MSE(doğrusal) = MSE(model), Holm düzeltmesi
+| Görev | Model | ΔR² | %95 GA | p | Holm p | Kat |
+|---|---|---:|---:|---:|---:|---:|
+| Ülke içi | **Random Forest** | **+0,055** | [0,017; 0,092] | 0,010 | 0,057 | 5/5 |
+| Ülke içi | XGBoost | +0,026 | [−0,033; 0,075] | 0,351 | 1,000 | 4/5 |
+| Ülke içi | LightGBM | +0,043 | [0,001; 0,082] | 0,051 | 0,255 | 5/5 |
+| Düzey | Random Forest | +0,030 | [−0,014; 0,079] | 0,205 | 0,820 | 5/5 |
+| Düzey | XGBoost | −0,020 | [−0,086; 0,040] | 0,535 | 1,000 | 2/5 |
+| Düzey | LightGBM | +0,018 | [−0,026; 0,066] | 0,435 | 1,000 | 3/5 |
 
-[Düzey görevi]  karşılaştırma: Havuzlanmış EKK
-Model               RMSE  %95 GA              R²  %95 GA             ΔR²  %95 GA             DM t       p  p Holm   Kat
------------------------------------------------------------------------------------------------------------------------
-Havuzlanmış EKK    3.167  [2.738, 3.651]   0.116  [0.021, 0.200]       —                        —       —       —     —
-Random Forest      3.113  [2.699, 3.571]   0.146  [0.078, 0.214]  +0.030  [-0.014, +0.079]   1.27   0.205   0.820   5/5
-XGBoost            3.202  [2.792, 3.651]   0.097  [0.015, 0.173]  -0.020  [-0.086, +0.040]  -0.62   0.535   1.000   2/5
-LightGBM           3.134  [2.731, 3.585]   0.135  [0.061, 0.209]  +0.018  [-0.026, +0.066]   0.78   0.435   1.000   3/5
+*ΔR²: ağaç modeli − doğrusal model, test ülkelerinde. Kat: doğrusal modeli geçtiği test grubu sayısı.*
 
-[Ülke içi görev]  karşılaştırma: FE (ülke içi EKK)
-Model               RMSE  %95 GA              R²  %95 GA             ΔR²  %95 GA             DM t       p  p Holm   Kat
------------------------------------------------------------------------------------------------------------------------
-FE (ülke içi EKK)  2.715  [2.332, 3.121]   0.158  [0.094, 0.217]       —                        —       —       —     —
-Random Forest      2.625  [2.270, 2.997]   0.214  [0.161, 0.257]  +0.055  [+0.017, +0.092]   2.63   0.010   0.057   5/5
-XGBoost            2.672  [2.310, 3.053]   0.185  [0.110, 0.248]  +0.026  [-0.033, +0.075]   0.94   0.351   1.000   4/5
-LightGBM           2.645  [2.291, 3.021]   0.202  [0.146, 0.250]  +0.043  [+0.001, +0.082]   1.97   0.051   0.255   5/5
-
-p < 0,05 (düzeltmesiz)      : Random Forest (ülke içi)
-p < 0,05 (Holm düzeltmeli)  : yok
-```
+![Beş test grubunda doğrusal model ile ağaç modellerinin R² değerleri](docs/figures/13_ml_folds.png)
 
 Random Forest ülke içi görevde R²'yi 0,055 artırır ve bootstrap güven aralığı sıfırı içermez (düzeltmesiz p = 0,010). Altı karşılaştırma için Holm düzeltmesi uygulandığında p = 0,057 olur. Kazanç beş test grubunun beşinde görülür, ancak çoklu test düzeltmesinden sonra %5 düzeyinde anlamlı değildir. Diğer karşılaştırmalarda düzeltilmiş p değerleri 0,25'in üzerindedir.
 
@@ -370,7 +357,7 @@ models.py ───────► outputs/tables/*.csv
 ml_models.py ────► outputs/tables/ml_*.csv (test tahminleri dahil)
       │            results.json'a "ml" bölümü eklenir
       ▼
-ml_inference.py ─► outputs/ml_inference.txt, outputs/tables/ml_inference.csv
+ml_inference.py ─► outputs/tables/ml_inference.csv, ml_bootstrap.csv
       │            results.json'a "ml_inference" bölümü eklenir
       │
       ├──► figures.py ──────────────► outputs/figures/*.png
@@ -389,8 +376,8 @@ ml_inference.py ─► outputs/ml_inference.txt, outputs/tables/ml_inference.csv
 | `src/prepare_data.py` | Ham yıllık veriyi beş yıllık dengeli panellere dönüştürür. Büyüme ve nüfus artışını yıllıklandırılmış log farkla, yatırım ve tasarruf oranlarını dönem ortalamasıyla hesaplar. PWT 11.0'a denize kıyısızlık göstergesini ekler. |
 | `src/models.py` | Analizin çekirdeği. Üç modeli `linearmodels` ile tahmin eder. F, Breusch–Pagan LM, Hausman, Mundlak, Wooldridge, değiştirilmiş Wald ve Pesaran CD testlerini açık formülleriyle uygular. Yakınsama hızını, dönem bazında yatay kesit eğimlerini, panel uzunluğu analizini ve Türkiye ayrıştırmasını hesaplar. |
 | `src/ml_models.py` | Random Forest, XGBoost ve LightGBM modellerini eğitir. İç içe doğrulama, doğrusal karşılaştırmalar, permütasyon önemi ve kısmi bağımlılık hesapları burada yapılır. |
-| `src/ml_inference.py` | Test tahminleri üzerinde ülke düzeyinde küme bootstrap güven aralıklarını, kümelenmiş Diebold–Mariano testini ve Holm düzeltmesini hesaplar. Konsol raporunu `outputs/ml_inference.txt` dosyasına da yazar; sunumdaki çıktı slaytı bu dosyayı ve fonksiyonun kodunu doğrudan okur. |
-| `src/figures.py` | Rapor ve sunumdaki on bir grafiği çizer. Ondalık ayırıcı virgül, eksi işareti tipografik eksidir. |
+| `src/ml_inference.py` | Test tahminleri üzerinde ülke düzeyinde küme bootstrap güven aralıklarını, kümelenmiş Diebold–Mariano testini ve Holm düzeltmesini hesaplar. Bootstrap dağılımını `outputs/tables/ml_bootstrap.csv` dosyasına yazar; `figures.py` bu dosyadan 12 ve 13 numaralı grafikleri çizer. |
+| `src/figures.py` | Rapor, sunum ve posterdeki on üç grafiği çizer. Ondalık ayırıcı virgül, eksi işareti tipografik eksidir. |
 | `src/build_report.py` | Analiz sonuçlarını ve grafikleri kullanarak yazılı raporu `reportlab` ile PDF olarak üretir. |
 | `src/build_poster.py` | A0 boyutunda (84,1 × 118,9 cm) akademik posteri `reportlab` ile PDF olarak üretir. Sayılar sonuç dosyasından, grafikler `outputs/figures/` klasöründen gelir; bir sütun taşarsa üretim hata verir. |
 | `src/authors.py` | Kapaktaki ad, öğrenci numarası ve ders bilgisini depoya girmeyen yerel bir ayar dosyasından okur. |
@@ -406,7 +393,7 @@ Testlerin bir kısmı (F, Breusch–Pagan, Wooldridge, değiştirilmiş Wald, Pe
 Aşağıdakiler kod çalıştırıldığında oluşur ve depoya eklenmez:
 
 - `data/processed/`: beş yıllık paneller
-- `outputs/tables/`: katsayı, model uyumu, tanımlayıcı istatistik, ülke sabit etkileri ve Türkiye tabloları; makine öğrenmesi için performans (`ml_performance.csv`), değişken önemi (`ml_importance.csv`), kısmi bağımlılık (`ml_partial_dependence.csv`) seçilen hiperparametreler (`ml_hyperparameters.csv`), test tahminleri (`ml_predictions.csv`) ve istatistiksel karşılaştırma (`ml_inference.csv`) (CSV)
+- `outputs/tables/`: katsayı, model uyumu, tanımlayıcı istatistik, ülke sabit etkileri ve Türkiye tabloları; makine öğrenmesi için performans (`ml_performance.csv`), değişken önemi (`ml_importance.csv`), kısmi bağımlılık (`ml_partial_dependence.csv`) seçilen hiperparametreler (`ml_hyperparameters.csv`), test tahminleri (`ml_predictions.csv`) istatistiksel karşılaştırma (`ml_inference.csv`) ve bootstrap dağılımı (`ml_bootstrap.csv`) (CSV)
 - `outputs/figures/`: grafikler (PNG)
 - `outputs/results.json`: ekonometrik sonuçlar, test skorları, kat bazında seçilen hiperparametreler ve kısmi bağımlılık eğimleri
 - `report/panel_data_report.pdf`: yazılı rapor

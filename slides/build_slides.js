@@ -805,7 +805,7 @@ function treeGlyph(s, x, y, kind) {
   const cards = [
     ["Düzey", `${ML_NAMES[bl]} R² ${num(level.r2, 3)} · EKK ${num(perf("level", LINEAR.level).r2, 3)}.${worse.length ? ` ${worse.join(", ")} düzeyde EKK'nin gerisinde.` : ""}`],
     ["Ülke içi", `${ML_NAMES[bestWithin]} R² ${num(within.r2, 3)} · FE ${num(perf("within", LINEAR.within).r2, 3)}. RMSE ${num(perf("within", LINEAR.within).rmse, 3)} → ${num(within.rmse, 3)} yüzde puan.`],
-    ["Kaç grupta daha iyi?", `Doğrusal modeli geçtiği test grubu: ${ML_NAMES.random_forest} düzeyde ${wins("level", "random_forest")}/${S.ml.outer_folds}, ülke içinde ${wins("within", "random_forest")}/${S.ml.outer_folds}. ${ML_NAMES.lightgbm} ${wins("level", "lightgbm")}/${S.ml.outer_folds} ve ${wins("within", "lightgbm")}/${S.ml.outer_folds}, ${ML_NAMES.xgboost} ${wins("level", "xgboost")}/${S.ml.outer_folds} ve ${wins("within", "xgboost")}/${S.ml.outer_folds}.`],
+    ["Şans mı, kazanç mı?", "Farkların test ülkelerinin seçiminden kaynaklanıp kaynaklanmadığı sonraki iki slaytta bootstrap ve Diebold–Mariano testiyle sınanıyor."],
   ];
   const w = 3.9, gap = (CW - 3 * w) / 2;
   cards.forEach(([name, description], i) => {
@@ -816,48 +816,37 @@ function treeGlyph(s, x, y, kind) {
   });
 }
 
-// ================================================================= 25. MACHINE LEARNING: STATISTICAL TEST (CODE)
-// The code and the console report are read from the repository, so the slides always show what actually ran.
-const MONO = "Courier New"; // present in PowerPoint and LibreOffice on every platform
-const INFERENCE_SOURCE = fs.readFileSync(path.join(ROOT, "src", "ml_inference.py"), "utf8");
-const INFERENCE_CODE = INFERENCE_SOURCE.split("# --- slide excerpt: begin ---\n")[1].split("# --- slide excerpt: end ---")[0].trimEnd();
-const INFERENCE_OUTPUT = fs.readFileSync(path.join(ROOT, "outputs", "ml_inference.txt"), "utf8").trimEnd();
+// ================================================================= 25. MACHINE LEARNING: STATISTICAL TEST
 const INF = Object.fromEntries(RESULT.pwt11.ml_inference.rows.map((r) => [`${r.task}:${r.model}`, r]));
-
-// Console panel: a dark bar with the file or command, a light body that survives grayscale printing.
-function terminal(s, x, y, w, h, caption, body, size) {
-  s.addShape(pres.ShapeType.rect, { x, y, w, h, fill: { color: CARD }, line: { color: INK, width: 1.25 }, objectName: "Console" });
-  s.addShape(pres.ShapeType.rect, { x, y, w, h: 0.42, fill: { color: INK }, line: { color: INK, width: 1.25 }, objectName: "Console bar" });
-  s.addText(caption, { x: x + 0.2, y, w: w - 0.4, h: 0.42, fontFace: MONO, fontSize: 12, bold: true, color: WHITE, margin: 0, isTextBox: true, valign: "middle" });
-  s.addText(body, { x: x + 0.2, y: y + 0.55, w: w - 0.4, h: h - 0.65, fontFace: MONO, fontSize: size, color: INK, margin: 0, isTextBox: true, valign: "top", wrap: false, lineSpacing: size * 1.18, objectName: "Console text" });
-}
-
 {
   const s = pres.addSlide({ masterName: "CONTENT", sectionTitle: "Makine öğrenmesi" });
   slideHeader(s, "Makine öğrenmesi");
-  title(s, "Fark şansla açıklanabilir mi? Python kodu");
-  terminal(s, ML, 1.6, 8.2, 4.3, "src/ml_inference.py", INFERENCE_CODE, 12);
-  card(s, 9.0, 1.6, 3.733, 5.3);
-  text(s, paragraphs([
-    `**Küme bootstrap:** ülkeler bütün dönemleriyle yeniden örneklenir (B = ${num(RESULT.pwt11.ml_inference.bootstrap, 0)}). %95 güven aralığı (Cameron, Gelbach ve Miller, 2008).`,
-    "**Diebold–Mariano:** her ülke için hata kareleri farkının ortalaması; 129 ülke üzerinden t testi (Diebold ve Mariano, 1995).",
-    "**Holm düzeltmesi:** ağaç modeli ile doğrusal modelin altı karşılaştırması için çoklu test (Holm, 1979).",
-    "**Veri:** ülkeler dışarıda bırakılarak üretilmiş test tahminleri (iç içe çapraz doğrulama).",
-  ], { fontSize: 15 }, { paraSpaceAfter: 14 }), { x: 9.2, y: 1.8, w: 3.35, h: 5.0 });
-  card(s, ML, 6.05, 8.2, 0.85, { fill: WHITE, line: INK });
-  text(s, "**H₀:** Ağaç modeli ile doğrusal model aynı tahmin hatasına sahip. Kodun tamamı depoda: src/ml_inference.py", { x: ML + 0.25, y: 6.05, w: 7.7, h: 0.85, fontSize: 15, valign: "middle" });
-}
-
-// ================================================================= 26. MACHINE LEARNING: STATISTICAL TEST (OUTPUT)
-{
-  const s = pres.addSlide({ masterName: "CONTENT", sectionTitle: "Makine öğrenmesi" });
-  slideHeader(s, "Makine öğrenmesi");
-  title(s, "Python çıktısı: istatistiksel karşılaştırma");
-  terminal(s, ML, 1.5, CW, 4.5, "$ python src/ml_inference.py", INFERENCE_OUTPUT, 9.5);
+  title(s, "Fark istatistiksel olarak anlamlı mı?");
+  image(s, FIGURE("12_ml_inference.png"), ML, 1.55, CW, 4.45, "Ağaç modellerinin doğrusal modele göre R² kazancı: bootstrap dağılımı, güven aralığı ve p değerleri");
   const rf = INF[`within:${bestWithin}`];
   const others = RESULT.pwt11.ml_inference.rows.filter((r) => r.p !== null && !(r.task === "within" && r.model === bestWithin));
-  card(s, ML, 6.12, CW, 0.8, { fill: WHITE, line: INK });
-  text(s, `**Yorum:** ${ML_NAMES[bestWithin]} ülke içinde R²'yi ${signed(rf.delta_r2, 3)} artırıyor (%95 GA ${signed(rf.delta_r2_lo, 3)}; ${signed(rf.delta_r2_hi, 3)}; p = ${pValue(rf.p)}). Holm düzeltmesiyle p = ${pValue(rf.p_holm)}: kazanç tutarlı (${rf.fold_wins}/${S.ml.outer_folds} kat) ama %5'te anlamlı değil. Diğer karşılaştırmalarda düzeltilmiş p ≥ ${num(Math.min(...others.map((r) => r.p_holm)), 2)}.`, { x: ML + 0.25, y: 6.12, w: CW - 0.5, h: 0.8, fontSize: 14, valign: "middle" });
+  card(s, ML, 6.12, CW, 0.8, { fill: INK, line: INK });
+  text(s, `**${ML_NAMES[bestWithin]}** ülke içinde R²'yi ${signed(rf.delta_r2, 3)} artırıyor; aralık sıfırı içermiyor (p = ${pValue(rf.p)}). Altı karşılaştırma için Holm düzeltmesiyle p = ${pValue(rf.p_holm)}: kazanç tutarlı ama %5'te anlamlı değil. Diğerlerinde düzeltilmiş p ≥ ${num(Math.min(...others.map((r) => r.p_holm)), 2)}.`, { x: ML + 0.3, y: 6.12, w: CW - 0.6, h: 0.8, fontSize: 14.5, color: WHITE, valign: "middle" });
+}
+
+// ================================================================= 26. MACHINE LEARNING: FOLD-LEVEL COMPARISON
+{
+  const s = pres.addSlide({ masterName: "CONTENT", sectionTitle: "Makine öğrenmesi" });
+  slideHeader(s, "Makine öğrenmesi");
+  title(s, "Beş test grubunda tutarlılık");
+  image(s, FIGURE("13_ml_folds.png"), ML, 1.55, CW, 4.45, "Her test grubunda doğrusal model ile ağaç modellerinin R² değerleri");
+  const F = S.ml.outer_folds;
+  const cards = [
+    ["Random Forest", `Ülke içinde ${wins("within", "random_forest")}/${F}, düzeyde ${wins("level", "random_forest")}/${F} grupta doğrusal modelden iyi. En tutarlı model.`],
+    ["LightGBM", `Ülke içinde ${wins("within", "lightgbm")}/${F}, düzeyde ${wins("level", "lightgbm")}/${F}. Kazanç ülke içi görevde belirgin.`],
+    ["XGBoost", `Ülke içinde ${wins("within", "xgboost")}/${F}, düzeyde yalnızca ${wins("level", "xgboost")}/${F}. Düzey görevinde doğrusal modelin gerisinde.`],
+  ];
+  const w = 3.9, gap = (CW - 3 * w) / 2;
+  cards.forEach(([name, description], i) => {
+    const x = ML + i * (w + gap), y = 6.12;
+    card(s, x, y, w, 0.8);
+    text(s, `**${name}:** ${description}`, { x: x + 0.18, y, w: w - 0.36, h: 0.8, fontSize: 12.5, color: DARK, valign: "middle" });
+  });
 }
 
 // ================================================================= 27. MACHINE LEARNING: FEATURE IMPORTANCE
