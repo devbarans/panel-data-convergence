@@ -282,6 +282,10 @@ XGBoost ve LightGBM'de satır ve değişken alt örnekleme oranı 0,8'dir. Kat b
 
 ![Düzey ve ülke içi görevlerinde birleşik R² ve katlar arası standart sapma](docs/figures/09_ml_performance.png)
 
+![Test ülkelerinde RMSE (%95 küme bootstrap aralığı) ve MAE karşılaştırması](docs/figures/19_ml_rmse_mae.png)
+
+Ortalama mutlak hata (MAE) açısından da ülke içi görevde Random Forest (`1,737`), XGBoost (`1,763`) ve LightGBM (`1,769`), doğrusal FE modelinin (`1,816`) altında kalır; ancak RMSE'deki %95 küme bootstrap aralıkları modeller arasında geniş ölçüde örtüşür.
+
 ### 5.4. İstatistiksel karşılaştırma
 
 Model farklarının, test ülkelerinin seçiminden doğan şansla açıklanıp açıklanamayacağı `src/ml_inference.py` ile sınanır. Girdi, ülkeler dışarıda bırakılarak üretilen test tahminleridir (`outputs/tables/ml_predictions.csv`).
@@ -334,6 +338,20 @@ Her görevde üç ağaç modeli tam örneklemde yeniden ayarlanır ve eğitilir.
 
 Ülke içi görevdeki 1.290 test gözlemi, gerçekleşen büyüme sapmasına göre beş eşit gruba ayrılır. Ortalama hata, tahmin eksi gerçekleşendir. Üç model de en düşük dilimde gerçekleşenin yaklaşık 3 yüzde puan üstünde, en yüksek dilimde yaklaşık 2,7 yüzde puan altında tahmin verir. Ortalama mutlak hata uç dilimlerde daha yüksektir.
 
+![Türkiye üzerinde doğrusal ve ağaç modellerinin dönem bazlı tahmin karşılaştırması](docs/figures/20_ml_turkey_comparison.png)
+
+Türkiye örneğinde üç ağaç modeli de 2003–08 sıçramasını yakalarken 1978–83, 1998–03 ve 2018–23 gibi şok dönemlerinde doğrusal EKK ile benzer biçimde ortalamaya yakın tahminler üretir.
+
+### 5.8. Yatırım oranı ve iki değişkenli ortak etki
+
+![Yatırım oranının kısmi bağımlılık eğrileri](docs/figures/18_ml_investment_pdp.png)
+
+Yatırım oranının kısmi bağımlılık eğrileri de doğrusal modelle aynı yönde pozitif bir eğim gösterir (düzey görevinde ağaç modelleri 0,04–0,06, havuzlanmış EKK 0,07; ülke içi görevde ağaç modelleri 0,07–0,10, FE 0,08).
+
+![Başlangıç geliri ve yatırım oranının ülke içi görevde iki boyutlu kısmi bağımlılık yüzeyi](docs/figures/21_ml_interaction_2d.png)
+
+İki boyutlu kısmi bağımlılık yüzeyi, ülke içi görevde başlangıç geliri ile yatırım oranının ortak etkisini özetler. Üç ağaç modeli de düşük başlangıç geliri ile yüksek yatırımın birleştiği bölgede daha güçlü pozitif büyüme sapması, yüksek başlangıç geliri ile düşük yatırımın birleştiği bölgede ise daha belirgin yavaşlama öngörür.
+
 ---
 
 ## 6. Sınırlılıklar
@@ -385,7 +403,7 @@ ml_inference.py ─► outputs/tables/ml_inference.csv, ml_bootstrap.csv
 | `src/models.py` | Analizin çekirdeği. Üç modeli `linearmodels` ile tahmin eder. F, Breusch–Pagan LM, Hausman, Mundlak, Wooldridge, değiştirilmiş Wald ve Pesaran CD testlerini açık formülleriyle uygular. Yakınsama hızını, dönem bazında yatay kesit eğimlerini, panel uzunluğu analizini ve Türkiye ayrıştırmasını hesaplar. |
 | `src/ml_models.py` | Random Forest, XGBoost ve LightGBM modellerini eğitir. İç içe doğrulama, doğrusal karşılaştırmalar, permütasyon önemi ve kısmi bağımlılık hesapları burada yapılır. |
 | `src/ml_inference.py` | Test tahminleri üzerinde ülke düzeyinde küme bootstrap güven aralıklarını, kümelenmiş Diebold–Mariano testini ve Holm düzeltmesini hesaplar. Bootstrap dağılımını `outputs/tables/ml_bootstrap.csv` dosyasına yazar; `figures.py` bu dosyadan 12 ve 13 numaralı grafikleri çizer. |
-| `src/figures.py` | Rapor, sunum ve poster grafiklerini çizer. Random Forest, XGBoost ve LightGBM için ayrı test tahmini grafikleri `ml_predictions.csv` dosyasından üretilir. |
+| `src/figures.py` | Rapor, sunum ve poster grafiklerini çizer. Random Forest, XGBoost ve LightGBM için ayrı test tahmini grafikleri, Türkiye karşılaştırması ve 2B kısmi bağımlılık yüzeyi burada üretilir. |
 | `src/build_report.py` | Analiz sonuçlarını ve grafikleri kullanarak yazılı raporu `reportlab` ile PDF olarak üretir. |
 | `src/build_poster.py` | A0 boyutunda (84,1 × 118,9 cm) akademik posteri `reportlab` ile PDF olarak üretir. Sayılar sonuç dosyasından, grafikler `outputs/figures/` klasöründen gelir; bir sütun taşarsa üretim hata verir. |
 | `src/authors.py` | Kapaktaki ad, öğrenci numarası ve ders bilgisini depoya girmeyen yerel bir ayar dosyasından okur. |

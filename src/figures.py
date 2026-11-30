@@ -15,8 +15,12 @@ matplotlib.use("Agg")
 import matplotlib.pyplot as plt
 import numpy as np
 import pandas as pd
-from matplotlib.colors import to_rgba
+from lightgbm import LGBMRegressor
+from matplotlib.colors import LinearSegmentedColormap, TwoSlopeNorm, to_rgba
 from matplotlib.ticker import FuncFormatter
+from sklearn.ensemble import RandomForestRegressor
+from sklearn.inspection import partial_dependence
+from xgboost import XGBRegressor
 
 from paths import FIGURES, PROCESSED, RAW, RESULTS, ROOT, TABLES
 
@@ -341,34 +345,58 @@ def ml_importance() -> None:
     save(fig, "10_ml_importance.png")
 
 
-def ml_partial_dependence() -> None:
-    """Partial dependence of growth on initial income, centred, against the linear slope."""
+def _partial_dependence_figure(feature: str, slope_symbol: str, xlabels: dict[str, str],
+                               suptitle: str, filename: str, legend_loc: str = "lower left") -> None:
+    """Plot centred partial dependence curves across tasks against the linear slope."""
     ml = RESULT["pwt11"]["ml"]["tasks"]
     fig, axes = plt.subplots(1, 2, figsize=(13, 5.2))
-    xlabels = {"level": "ln(Başlangıç GSYH)", "within": "ln(Başlangıç GSYH) − ülke ort."}
     for ax, (task, title) in zip(axes, ML_TASKS.items()):
         lines = []
         for name, label in ML_MODELS.items():
-            c = ml[task]["partial_dependence"][name]["ln_gdp0"]
+            c = ml[task]["partial_dependence"][name][feature]
             x, y = np.array(c["x"]), np.array(c["y"])
             ax.plot(x, y - y.mean(), label=f"{label} (eğim {fmt(c['slope'])})", **ML_LINE_STYLE[name])
             lines.append(x)
         x = lines[0]
-        b = ml[task]["linear_slopes"]["ln_gdp0"]
+        b = ml[task]["linear_slopes"][feature]
         linear_label = ML_LINEAR[task][1]
-        ax.plot(x, b * (x - x.mean()), color=BLACK, lw=1.6, ls=":", label=f"{linear_label} (β₁ = {fmt(b)})")
+        ax.plot(x, b * (x - x.mean()), color=BLACK, lw=1.6, ls=":",
+                label=f"{linear_label} ({slope_symbol} = {fmt(b)})")
         ax.set_title(title, fontsize=15)
         ax.set_xlabel(xlabels[task])
         ax.set_ylabel("Merkezlenmiş ortalama tahmin (yüzde puan)")
-        ax.legend(loc="lower left", fontsize=12)
+        ax.legend(loc=legend_loc, fontsize=12)
         comma_ticks(ax)
     lim = max(abs(v) for a in axes for v in a.get_ylim())
     for a in axes:
         a.set_ylim(-lim, lim)
-    fig.suptitle("Başlangıç geliri ile büyüme tahminleri arasındaki ilişki",
-                 fontsize=15, fontweight="bold", x=0.01, ha="left")
+    fig.suptitle(suptitle, fontsize=15, fontweight="bold", x=0.01, ha="left")
     fig.tight_layout()
-    save(fig, "11_ml_partial_dependence.png")
+    save(fig, filename)
+
+
+def ml_partial_dependence() -> None:
+    """Partial dependence of growth on initial income, centred, against the linear slope."""
+    _partial_dependence_figure(
+        feature="ln_gdp0",
+        slope_symbol="β₁",
+        xlabels={"level": "ln(Başlangıç GSYH)", "within": "ln(Başlangıç GSYH) − ülke ort."},
+        suptitle="Başlangıç geliri ile büyüme tahminleri arasındaki ilişki",
+        filename="11_ml_partial_dependence.png",
+        legend_loc="lower left",
+    )
+
+
+def ml_investment_partial_dependence() -> None:
+    """Partial dependence of growth on investment share, centred, against the linear slope."""
+    _partial_dependence_figure(
+        feature="investment",
+        slope_symbol="β₂",
+        xlabels={"level": "Yatırım oranı (% GSYH)", "within": "Yatırım oranı − ülke ort."},
+        suptitle="Yatırım oranı ile büyüme tahminleri arasındaki ilişki",
+        filename="18_ml_investment_pdp.png",
+        legend_loc="upper left",
+    )
 
 
 def p_label(p: float) -> str:
@@ -557,6 +585,135 @@ def ml_errors_by_growth(within: pd.DataFrame) -> None:
     save(fig, "17_ml_errors_by_growth.png")
 
 
+def ml_rmse_mae() -> None:
+    """Compare test RMSE (with 95% cluster bootstrap CI) and MAE across models."""
+    perf = pd.read_csv(TABLES / "ml_performance.csv").set_index(["task", "model"])
+    inf = pd.read_csv(TABLES / "ml_inference.csv").set_index(["task", "model"])
+    fig, axes = plt.subplots(2, 2, figsize=(13.4, 7.6), sharex="row")
+    metrics = [
+        ("rmse", "RMSE (yüzde puan) · %95 küme bootstrap aralığı", True),
+        ("mae", "MAE (yüzde puan)", False),
+    ]
+    for row, (metric, xlabel, with_ci) in enumerate(metrics):
+        for col, (task, title) in enumerate(ML_TASKS.items()):
+            ax = axes[row, col]
+            linear, linear_label = ML_LINEAR[task]
+            names = [(linear, linear_label, "linear")] + [(n, label, n) for n, label in ML_MODELS.items()]
+            for i, (name, _, style) in enumerate(names):
+                y = len(names) - 1 - i
+                val = float(perf.loc[(task, name), metric])
+                ax.barh(y, val, height=0.62, **ML_BAR_STYLE[style])
+                if with_ci:
+                    lo = float(inf.loc[(task, name), "rmse_lo"])
+                    hi = float(inf.loc[(task, name), "rmse_hi"])
+                    ax.errorbar(val, y, xerr=[[val - lo], [hi - val]], color=BLACK, capsize=4, lw=1.5, zorder=3)
+                    text_x = hi + 0.06
+                else:
+                    text_x = val + 0.04
+                ax.text(text_x, y, fmt(val, 3), va="center", fontsize=12.5, fontweight="bold")
+            ax.set_yticks(range(len(names)), [label for _, label, _ in reversed(names)])
+            if row == 0:
+                ax.set_title(title, fontsize=15)
+            ax.set_xlim(0, 4.35 if with_ci else 2.65)
+            ax.set_axisbelow(True)
+            ax.grid(axis="y", visible=False)
+            ax.set_xlabel(xlabel)
+            ax.xaxis.set_major_formatter(TICK_FORMAT)
+    fig.suptitle("Test ülkelerinde tahmin hatası · RMSE ve MAE karşılaştırması",
+                 fontsize=15.5, fontweight="bold", x=0.01, ha="left")
+    fig.tight_layout(rect=(0, 0, 1, 0.96))
+    save(fig, "19_ml_rmse_mae.png")
+
+
+def ml_turkey_comparison(predictions: pd.DataFrame) -> None:
+    """Compare actual growth and all models' out-of-fold predictions for Turkey."""
+    fig, axes = plt.subplots(1, 2, figsize=(14, 5.2), sharey=False)
+    ylabels = {"level": "Yıllık ortalama büyüme (%)", "within": "Büyüme sapması (yüzde puan)"}
+    for ax, (task, title) in zip(axes, ML_TASKS.items()):
+        sub = predictions.loc[predictions["task"].eq(task) & predictions["country"].eq("TUR")].sort_values("period")
+        years = sub["period"].to_numpy()
+        linear, linear_label = ML_LINEAR[task]
+        ax.axhline(0, color=MID, lw=1.0, zorder=1)
+        ax.plot(years, sub["y"], color=BLACK, lw=2.8, marker="o", ms=6.5, label="Gerçekleşen", zorder=4)
+        ax.plot(years, sub[linear], color=ECON_COLORS["pooled"], lw=1.9, ls=":", marker="D", ms=5,
+                mfc="white", mew=1.4, label="Doğrusal model (EKK / FE)" if task == "level" else "_nolegend_",
+                zorder=2)
+        for name, label in ML_MODELS.items():
+            style = {**ML_LINE_STYLE[name], "markevery": 1, "ms": 5.5}
+            ax.plot(years, sub[name], label=label, zorder=3, **style)
+        ax.set_title(f"{title}\nDoğrusal referans: {linear_label}", fontsize=14)
+        ax.set_xticks(years, [str(y) for y in years], fontsize=10.5)
+        ax.set_xlabel("Beş yıllık dönemin başlangıcı")
+        ax.set_ylabel(ylabels[task])
+        ax.grid(axis="x", visible=False)
+        comma_ticks(ax, x=False)
+    handles, labels = axes[0].get_legend_handles_labels()
+    fig.legend(handles, labels, loc="lower center", ncol=5, bbox_to_anchor=(0.5, -0.01), fontsize=12)
+    fig.suptitle("Türkiye · test ülkesi olarak tüm modellerin dönem bazlı tahmin karşılaştırması",
+                 fontsize=15.5, fontweight="bold", x=0.01, ha="left")
+    fig.tight_layout(rect=(0, 0.08, 1, 0.96))
+    save(fig, "20_ml_turkey_comparison.png")
+
+
+def ml_interaction_2d(df: pd.DataFrame) -> None:
+    """2D partial dependence of within-country growth on initial income and investment."""
+    tv = ["ln_gdp0", "investment", "pop_growth", "ln_hc0"]
+    ordered = df.sort_values(["country", "period"]).reset_index(drop=True)
+    x = ordered[tv + ["period"]].copy()
+    x[tv] = x[tv] - ordered.groupby("country")[tv].transform("mean")
+    y = ordered["growth"] - ordered.groupby("country")["growth"].transform("mean")
+
+    params = RESULT["pwt11"]["ml"]["tasks"]["within"]["parameters"]
+    seed = RESULT["pwt11"]["ml"]["seed"]
+    estimators = {
+        "random_forest": RandomForestRegressor(n_estimators=500, random_state=seed, n_jobs=1,
+                                               **params["random_forest"]),
+        "xgboost": XGBRegressor(subsample=0.8, colsample_bytree=0.8, tree_method="hist",
+                                random_state=seed, n_jobs=1, **params["xgboost"]),
+        "lightgbm": LGBMRegressor(subsample=0.8, subsample_freq=1, colsample_bytree=0.8,
+                                  random_state=seed, deterministic=True, force_row_wise=True,
+                                  n_jobs=1, verbose=-1, **params["lightgbm"]),
+    }
+
+    surfaces = {}
+    for name, est in estimators.items():
+        est.fit(x, y)
+        pdp = partial_dependence(est, x, ["ln_gdp0", "investment"], grid_resolution=18,
+                                 percentiles=(0.05, 0.95), kind="average", method="brute")
+        gx, gy = pdp["grid_values"]
+        zz = pdp["average"][0].T  # shape (len(gy), len(gx)) for contourf(gx, gy, zz)
+        surfaces[name] = (gx, gy, zz - zz.mean())
+
+    raw_lim = max(abs(zz).max() for _, _, zz in surfaces.values())
+    lim = float(np.ceil(raw_lim * 2) / 2)
+    cmap = LinearSegmentedColormap.from_list("panel_div", [ML_COLORS["xgboost"], "#F7F5F0", ML_COLORS["random_forest"]])
+    norm = TwoSlopeNorm(vmin=-lim, vcenter=0.0, vmax=lim)
+    levels = np.linspace(-lim, lim, 17)
+
+    fig, axes = plt.subplots(1, 3, figsize=(15, 4.9), sharex=True, sharey=True, layout="constrained")
+    gx0, gy0, _ = next(iter(surfaces.values()))
+    in_bounds = (
+        x["ln_gdp0"].between(gx0[0], gx0[-1]) & x["investment"].between(gy0[0], gy0[-1])
+    )
+    cf = None
+    for ax, (name, label) in zip(axes, ML_MODELS.items()):
+        gx, gy, zz = surfaces[name]
+        cf = ax.contourf(gx, gy, zz, levels=levels, cmap=cmap, norm=norm, extend="both")
+        ax.contour(gx, gy, zz, levels=7, colors=BLACK, linewidths=0.6, alpha=0.45)
+        ax.scatter(x.loc[in_bounds, "ln_gdp0"], x.loc[in_bounds, "investment"],
+                   s=8, color=BLACK, alpha=0.14, linewidths=0)
+        ax.set_title(label, fontsize=15, color=ML_COLORS[name])
+        ax.set_xlabel("ln(Başlangıç GSYH) − ülke ort.")
+        comma_ticks(ax)
+    axes[0].set_ylabel("Yatırım oranı − ülke ort.")
+    cbar = fig.colorbar(cf, ax=axes, shrink=0.92, pad=0.02, ticks=np.linspace(-4, 4, 9))
+    cbar.set_label("Merkezlenmiş ortalama tahmin (yüzde puan)")
+    cbar.ax.yaxis.set_major_formatter(TICK_FORMAT)
+    fig.suptitle("Ağaç modellerinde ortak etki: Başlangıç geliri × Yatırım oranı (Ülke içi görev)",
+                 fontsize=15.5, fontweight="bold")
+    save(fig, "21_ml_interaction_2d.png")
+
+
 def main() -> None:
     df = pd.read_csv(PROCESSED / "panel_pwt11.csv")
     turkey_korea()
@@ -570,12 +727,16 @@ def main() -> None:
     ml_performance()
     ml_importance()
     ml_partial_dependence()
+    ml_investment_partial_dependence()
     ml_inference()
     ml_folds()
+    ml_rmse_mae()
     predictions = pd.read_csv(TABLES / "ml_predictions.csv")
     within = predictions.loc[predictions["task"].eq("within")]
     ml_model_profiles(within)
     ml_errors_by_growth(within)
+    ml_turkey_comparison(predictions)
+    ml_interaction_2d(df)
 
 
 if __name__ == "__main__":

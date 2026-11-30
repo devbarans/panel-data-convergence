@@ -283,18 +283,17 @@ const wins = (task, model) => perf(task, model).r2_folds.filter((r2, k) => r2 > 
     ["Modeller ve testler", "Havuzlanmış EKK, sabit ve rassal etkiler; F, LM, Hausman, Mundlak (slayt 7–11)"],
     ["Uygulama", "PWT 11.0, tahminler ve model seçimi (slayt 12–18)"],
     ["Güncel tartışma", "Yakınsama literatürü, 1991 ve 2025 verisi, T'nin etkisi (slayt 19–21)"],
-    ["Makine öğrenmesi", "Random Forest, XGBoost ve LightGBM. Model grafikleri ve hata analizi (slayt 22–32)"],
-    ["Türkiye ve sonuç", "Türkiye, sınırlılıklar ve çıkarımlar (slayt 33–35)"],
+    ["Makine öğrenmesi", "Random Forest, XGBoost ve LightGBM. Model grafikleri, hata ve etkileşim analizi (slayt 22–36)"],
+    ["Türkiye ve sonuç", "Türkiye, sınırlılıklar ve çıkarımlar (slayt 37–39)"],
   ];
   const w = 5.95, h = 1.5, gap = 0.233;
   items.forEach((item, i) => {
     const x = ML + (i % 2) * (w + gap);
     const y = 1.75 + Math.floor(i / 2) * (h + 0.22);
-    const featured = i === 4;
-    card(s, x, y, w, h, featured ? { fill: INK, line: INK } : {});
-    circle(s, x + 0.25, y + 0.38, 0.74, String(i + 1), { size: 24, fill: featured ? WHITE : INK, color: featured ? INK : WHITE });
-    text(s, item[0], { x: x + 1.2, y: y + 0.2, w: w - 1.4, h: 0.4, fontSize: 20, bold: true, color: featured ? WHITE : INK });
-    text(s, item[1], { x: x + 1.2, y: y + 0.65, w: w - 1.4, h: 0.75, fontSize: 15, color: featured ? WHITE : DARK });
+    card(s, x, y, w, h);
+    circle(s, x + 0.25, y + 0.38, 0.74, String(i + 1), { size: 24, fill: ACCENT, color: WHITE });
+    text(s, item[0], { x: x + 1.2, y: y + 0.2, w: w - 1.4, h: 0.4, fontSize: 20, bold: true, color: INK });
+    text(s, item[1], { x: x + 1.2, y: y + 0.65, w: w - 1.4, h: 0.75, fontSize: 15, color: DARK });
   });
 }
 
@@ -735,13 +734,14 @@ const wins = (task, model) => perf(task, model).r2_folds.filter((r2, k) => r2 > 
   text(s, `PWT 11.0 panelinde ${N} ülkenin büyüme oranları ve ülke ortalamasından sapmaları tahmin edildi.`,
     { x: ML, y: 1.55, w: CW, h: 0.6, fontSize: 20, color: DARK });
   const grids = S.ml.grids;
+  const modelLabel = (key) => [{ text: ML_NAMES[key], options: { bold: true, color: pptColor(THEME.models[key]) } }];
   const rows = [
     ["Model", "Ağaçlar nasıl kullanılır?", "Bu çalışmada ayarlanan değerler"],
-    ["Random Forest", "Yeniden örneklenen verilerle 500 ağaç eğitilir. Ağaçların tahminleri ortalanır.",
+    [modelLabel("random_forest"), "Yeniden örneklenen verilerle 500 ağaç eğitilir. Ağaçların tahminleri ortalanır.",
       `Bölünmede denenen değişken oranları %${grids.random_forest.max_features.map((v) => v * 100).join(", %")}. Yaprak alt sınırı ${grids.random_forest.min_samples_leaf.join(", ")} gözlem.`],
-    ["XGBoost", "Ağaçlar sırayla eklenir. Her ağaç önceki topluluğun tahmin kaybını azaltır.",
+    [modelLabel("xgboost"), "Ağaçlar sırayla eklenir. Her ağaç önceki topluluğun tahmin kaybını azaltır.",
       `Ağaç sayısı ${grids.xgboost.n_estimators.join(" veya ")}. Azami derinlik ${grids.xgboost.max_depth.join(" veya ")}. Öğrenme hızı ve çocuk düğüm ağırlığı da tarandı.`],
-    ["LightGBM", "Gradyan artırmada sıradaki bölünme, kaybı en çok azaltacak yaprakta yapılır.",
+    [modelLabel("lightgbm"), "Gradyan artırmada sıradaki bölünme, kaybı en çok azaltacak yaprakta yapılır.",
       `Yaprak üst sınırı ${grids.lightgbm.num_leaves.join(" veya ")}. Yaprak alt sınırı ${grids.lightgbm.min_child_samples.join(" veya ")} gözlem. Ağaç sayısı ve öğrenme hızı da tarandı.`],
   ];
   table(s, rows, { x: ML, y: 2.2, w: CW, colW: [2.2, 4.95, CW - 7.15],
@@ -765,7 +765,7 @@ const wins = (task, model) => perf(task, model).r2_folds.filter((r2, k) => r2 > 
     text(s, `Tur ${r + 1}`, { x: ML, y, w: 0.8, h: rh, fontSize: 14, bold: true, valign: "middle" });
     for (let g = 0; g < folds; g++) {
       const test = g === r;
-      s.addShape(pres.ShapeType.rect, { x: x0 + g * (bw + 0.08), y, w: bw, h: rh, fill: { color: test ? INK : CARD }, line: { color: test ? INK : SOFT, width: 1 }, objectName: test ? "Test fold" : "Training fold" });
+      s.addShape(pres.ShapeType.rect, { x: x0 + g * (bw + 0.08), y, w: bw, h: rh, fill: { color: test ? ACCENT : CARD }, line: { color: test ? ACCENT : SOFT, width: 1 }, objectName: test ? "Test fold" : "Training fold" });
       text(s, test ? "Test" : "Eğitim", { x: x0 + g * (bw + 0.08), y, w: bw, h: rh, fontSize: 13, bold: test, color: test ? WHITE : DARK, align: "center", valign: "middle" });
     }
   }
@@ -818,15 +818,16 @@ const wins = (task, model) => perf(task, model).r2_folds.filter((r2, k) => r2 > 
   text(s, `Her model ve görev için ${thousands(OBS)} test tahmini birleştirildi. RMSE yüzde puan cinsindendir.`,
     { x: ML, y: 1.60, w: CW, h: 0.43, fontSize: 19, color: DARK });
   const pairs = [
-    ["Doğrusal EKK", LINEAR.level, LINEAR.within],
-    ...ML_KEYS.map((key) => [ML_NAMES[key], key, key]),
+    ["Doğrusal EKK", null, LINEAR.level, LINEAR.within],
+    ...ML_KEYS.map((key) => [ML_NAMES[key], key, key, key]),
   ];
-  const level = pairs.map(([, key]) => perf("level", key));
-  const within = pairs.map(([, , key]) => perf("within", key));
+  const level = pairs.map(([, , key]) => perf("level", key));
+  const within = pairs.map(([, , , key]) => perf("within", key));
   const highlight = (value, best) => value === best ? `**${num(value, 3)}**` : num(value, 3);
   const rows = [["Model", "Düzey R²", "Düzey RMSE", "Ülke içi R²", "Ülke içi RMSE"]];
-  pairs.forEach(([name], i) => {
-    rows.push([name,
+  pairs.forEach(([name, modelKey], i) => {
+    const label = modelKey ? [{ text: name, options: { bold: true, color: pptColor(THEME.models[modelKey]) } }] : name;
+    rows.push([label,
       highlight(level[i].r2, Math.max(...level.map((p) => p.r2))),
       highlight(level[i].rmse, Math.min(...level.map((p) => p.rmse))),
       highlight(within[i].r2, Math.max(...within.map((p) => p.r2))),
@@ -842,8 +843,22 @@ const wins = (task, model) => perf(task, model).r2_folds.filter((r2, k) => r2 > 
     { x: ML, y: 6.2, w: CW, h: 0.57, fontSize: 19, color: DARK });
 }
 
-// ================================================================= 28. MACHINE LEARNING: STATISTICAL TEST
+// ================================================================= 28. MACHINE LEARNING: RMSE AND MAE
 const INF = Object.fromEntries(RESULT.pwt11.ml_inference.rows.map((r) => [`${r.task}:${r.model}`, r]));
+{
+  const s = pres.addSlide({ masterName: "CONTENT", sectionTitle: "Makine öğrenmesi" });
+  slideHeader(s, "Makine öğrenmesi");
+  title(s, "Tahmin hatası: RMSE ve MAE");
+  image(s, FIGURE("19_ml_rmse_mae.png"), ML, 1.55, CW, 4.45,
+    "Düzey ve ülke içi görevlerinde modellerin RMSE (%95 küme bootstrap aralığı) ve MAE karşılaştırması");
+  const rf = perf("within", bestWithin);
+  const fe = perf("within", LINEAR.within);
+  card(s, ML, 6.12, CW, 0.8, { fill: INK, line: INK });
+  text(s, `**Ülke içi hata:** ${ML_NAMES[bestWithin]} hem RMSE'yi (${num(fe.rmse, 3)} → ${num(rf.rmse, 3)}) hem MAE'yi (${num(fe.mae, 3)} → ${num(rf.mae, 3)}) düşürüyor; ancak %95 bootstrap aralıkları geniş ölçüde örtüşüyor.`,
+    { x: ML + 0.3, y: 6.12, w: CW - 0.6, h: 0.8, fontSize: 15.5, color: WHITE, valign: "middle" });
+}
+
+// ================================================================= 29. MACHINE LEARNING: STATISTICAL TEST
 {
   const s = pres.addSlide({ masterName: "CONTENT", sectionTitle: "Makine öğrenmesi" });
   slideHeader(s, "Makine öğrenmesi");
@@ -855,7 +870,7 @@ const INF = Object.fromEntries(RESULT.pwt11.ml_inference.rows.map((r) => [`${r.t
     { x: ML + 0.3, y: 6.12, w: CW - 0.6, h: 0.8, fontSize: 16, color: WHITE, valign: "middle" });
 }
 
-// ================================================================= 29. MACHINE LEARNING: FOLD-LEVEL COMPARISON
+// ================================================================= 30. MACHINE LEARNING: FOLD-LEVEL COMPARISON
 {
   const s = pres.addSlide({ masterName: "CONTENT", sectionTitle: "Makine öğrenmesi" });
   slideHeader(s, "Makine öğrenmesi");
@@ -863,19 +878,24 @@ const INF = Object.fromEntries(RESULT.pwt11.ml_inference.rows.map((r) => [`${r.t
   image(s, FIGURE("13_ml_folds.png"), ML, 1.55, CW, 4.45, "Her test grubunda doğrusal model ile ağaç modellerinin R² değerleri");
   const F = S.ml.outer_folds;
   const cards = [
-    ["Random Forest", `Ülke içinde ${wins("within", "random_forest")}/${F}, düzeyde ${wins("level", "random_forest")}/${F} grupta doğrusal modelden iyi. En tutarlı model.`],
-    ["LightGBM", `Ülke içinde ${wins("within", "lightgbm")}/${F}, düzeyde ${wins("level", "lightgbm")}/${F}. Kazanç ülke içi görevde belirgin.`],
-    ["XGBoost", `Ülke içinde ${wins("within", "xgboost")}/${F}, düzeyde yalnızca ${wins("level", "xgboost")}/${F}. Düzey görevinde doğrusal modelin gerisinde.`],
+    ["random_forest", `Ülke içinde ${wins("within", "random_forest")}/${F}, düzeyde ${wins("level", "random_forest")}/${F} grupta doğrusal modelden iyi. En tutarlı model.`],
+    ["lightgbm", `Ülke içinde ${wins("within", "lightgbm")}/${F}, düzeyde ${wins("level", "lightgbm")}/${F}. Kazanç ülke içi görevde belirgin.`],
+    ["xgboost", `Ülke içinde ${wins("within", "xgboost")}/${F}, düzeyde yalnızca ${wins("level", "xgboost")}/${F}. Düzey görevinde doğrusal modelin gerisinde.`],
   ];
   const w = 3.9, gap = (CW - 3 * w) / 2;
-  cards.forEach(([name, description], i) => {
+  cards.forEach(([key, description], i) => {
     const x = ML + i * (w + gap), y = 6.12;
+    const color = pptColor(THEME.models[key]);
     card(s, x, y, w, 0.8);
-    text(s, `**${name}:** ${description}`, { x: x + 0.18, y, w: w - 0.36, h: 0.8, fontSize: 12.5, color: DARK, valign: "middle" });
+    s.addShape(pres.ShapeType.rect, { x, y, w: 0.08, h: 0.8, fill: { color }, line: { color }, objectName: "Accent bar" });
+    text(s, [
+      { text: `${ML_NAMES[key]}: `, options: { bold: true, color } },
+      { text: description, options: { color: DARK } },
+    ], { x: x + 0.22, y, w: w - 0.38, h: 0.8, fontSize: 12.5, valign: "middle" });
   });
 }
 
-// ================================================================= 30. MACHINE LEARNING: ERRORS BY OBSERVED GROWTH
+// ================================================================= 31. MACHINE LEARNING: ERRORS BY OBSERVED GROWTH
 {
   const s = pres.addSlide({ masterName: "CONTENT", sectionTitle: "Makine öğrenmesi" });
   slideHeader(s, "Makine öğrenmesi");
@@ -886,6 +906,18 @@ const INF = Object.fromEntries(RESULT.pwt11.ml_inference.rows.map((r) => [`${r.t
     "Gerçekleşen büyüme sapmasının beş diliminde Random Forest, XGBoost ve LightGBM için ortalama hata ve ortalama mutlak hata.");
   text(s, "Üç model de en düşük dilimde gerçekleşenin üzerinde, en yüksek dilimde gerçekleşenin altında tahmin verdi. Mutlak hata iki uçta daha büyük.",
     { x: ML, y: 6.21, w: CW, h: 0.66, fontSize: 18, bold: true, color: DARK });
+}
+
+// ================================================================= 32. MACHINE LEARNING: TURKEY MODEL COMPARISON
+{
+  const s = pres.addSlide({ masterName: "CONTENT", sectionTitle: "Makine öğrenmesi" });
+  slideHeader(s, "Makine öğrenmesi");
+  title(s, "Türkiye'de tüm modellerin karşılaştırması");
+  image(s, FIGURE("20_ml_turkey_comparison.png"), ML, 1.55, CW, 4.45,
+    "Türkiye için düzey ve ülke içi görevlerinde gerçekleşen büyüme ile doğrusal ve ağaç modellerinin tahminleri");
+  card(s, ML, 6.12, CW, 0.8, { fill: INK, line: INK });
+  text(s, "Üç ağaç modeli de Türkiye'de **2003–08** sıçramasını yakalıyor; ancak **1978–83**, **1998–03** ve **2018–23** gibi şok/kriz dönemlerinde doğrusal EKK ile benzer biçimde ortalamaya yakınsıyor.",
+    { x: ML + 0.3, y: 6.12, w: CW - 0.6, h: 0.8, fontSize: 15.5, color: WHITE, valign: "middle" });
 }
 
 // ================================================================= 31. MACHINE LEARNING: FEATURE IMPORTANCE
@@ -909,7 +941,7 @@ const INF = Object.fromEntries(RESULT.pwt11.ml_inference.rows.map((r) => [`${r.t
   text(s, "Test ülkelerinde başlangıç geliri karıştırıldığında ülke içi tahmin hatası üç modelde de en çok artıyor. Bu ölçü modellerin girdiye ne kadar dayandığını gösterir.", { x: ML + 0.3, y: 5.6, w: 7.6, h: 1.3, fontSize: 16, color: WHITE, valign: "middle" });
 }
 
-// ================================================================= 32. MACHINE LEARNING: PARTIAL DEPENDENCE
+// ================================================================= 34. MACHINE LEARNING: PARTIAL DEPENDENCE (INITIAL INCOME)
 {
   const s = pres.addSlide({ masterName: "CONTENT", sectionTitle: "Makine öğrenmesi" });
   slideHeader(s, "Makine öğrenmesi");
@@ -917,7 +949,7 @@ const INF = Object.fromEntries(RESULT.pwt11.ml_inference.rows.map((r) => [`${r.t
   image(s, FIGURE("11_ml_partial_dependence.png"), ML, 1.6, 8.2, 3.85, "Başlangıç gelirinin kısmi bağımlılık eğrileri ve doğrusal modelin eğimi");
   const pdSlope = (task, m) => MLT[task].partial_dependence[m].ln_gdp0.slope;
   const rows = [["Eğim", "Düzey", "Ülke içi"], ["Doğrusal model", num(MLT.level.linear_slopes.ln_gdp0), num(MLT.within.linear_slopes.ln_gdp0)]];
-  ML_KEYS.forEach((m) => rows.push([ML_NAMES[m], num(pdSlope("level", m)), num(pdSlope("within", m))]));
+  ML_KEYS.forEach((m) => rows.push([[{ text: ML_NAMES[m], options: { bold: true, color: pptColor(THEME.models[m]) } }], num(pdSlope("level", m)), num(pdSlope("within", m))]));
   table(s, rows, { x: 9.0, y: 1.6, w: 3.733, colW: [1.65, 0.95, 1.133], rowH: Array(5).fill(0.4), fontSize: 13, boldFirstColumn: true, align: ["left", "center", "center"], cellMargin: [0.02, 0.08, 0.02, 0.08] });
   card(s, 9.0, 3.75, 3.733, 3.15);
   text(s, paragraphs([
@@ -927,6 +959,39 @@ const INF = Object.fromEntries(RESULT.pwt11.ml_inference.rows.map((r) => [`${r.t
   ], { fontSize: 14 }, { ...BULLET, paraSpaceAfter: 8 }), { x: 9.2, y: 3.9, w: 3.35, h: 2.9 });
   card(s, ML, 5.6, 8.2, 1.3, { fill: INK, line: INK });
   text(s, "Üç ağaç modelinde de başlangıç geliri aynı ızgarada değiştirilip tahminler tüm örneklem üzerinde ortalandı. Tablodaki ağaç eğimleri bu eğrilere uydurulan doğrulardan geliyor.", { x: ML + 0.3, y: 5.6, w: 7.6, h: 1.3, fontSize: 15, color: WHITE, valign: "middle" });
+}
+
+// ================================================================= 35. MACHINE LEARNING: PARTIAL DEPENDENCE (INVESTMENT)
+{
+  const s = pres.addSlide({ masterName: "CONTENT", sectionTitle: "Makine öğrenmesi" });
+  slideHeader(s, "Makine öğrenmesi");
+  title(s, "Yatırım oranı ve kısmi bağımlılık");
+  image(s, FIGURE("18_ml_investment_pdp.png"), ML, 1.6, 8.2, 3.85, "Yatırım oranının kısmi bağımlılık eğrileri ve doğrusal modelin eğimi");
+  const pdSlope = (task, m) => MLT[task].partial_dependence[m].investment.slope;
+  const invSlopes = ["level", "within"].flatMap((t) => ML_KEYS.map((m) => pdSlope(t, m)));
+  const rows = [["Eğim", "Düzey", "Ülke içi"], ["Doğrusal model", num(MLT.level.linear_slopes.investment), num(MLT.within.linear_slopes.investment)]];
+  ML_KEYS.forEach((m) => rows.push([[{ text: ML_NAMES[m], options: { bold: true, color: pptColor(THEME.models[m]) } }], num(pdSlope("level", m)), num(pdSlope("within", m))]));
+  table(s, rows, { x: 9.0, y: 1.6, w: 3.733, colW: [1.65, 0.95, 1.133], rowH: Array(5).fill(0.4), fontSize: 13, boldFirstColumn: true, align: ["left", "center", "center"], cellMargin: [0.02, 0.08, 0.02, 0.08] });
+  card(s, 9.0, 3.75, 3.733, 3.15);
+  text(s, paragraphs([
+    "**Düzey ve ülke içi:** üç ağaç modelinde de yatırım oranı arttıkça beklenen büyüme artıyor.",
+    `**Eğimler:** doğrusal EKK ile aynı yönde (${num(Math.min(...invSlopes))}–${num(Math.max(...invSlopes))}); ancak uç bölgelerde basamaklı / doygunlaşan bir yapı var.`,
+    "**Solow uyumu:** sermaye birikiminin pozitif katkısı doğrusal olmayan modellerde de korunuyor.",
+  ], { fontSize: 13.5 }, { ...BULLET, paraSpaceAfter: 7 }), { x: 9.2, y: 3.9, w: 3.35, h: 2.9 });
+  card(s, ML, 5.6, 8.2, 1.3, { fill: INK, line: INK });
+  text(s, "Yatırım oranı tek başına doğrusal eğime yakın bir artış gösteriyor. Peki başlangıç geliri ile birlikte nasıl etkileşiyor? Sonraki slayt iki değişkenli ortak etkiyi inceliyor.", { x: ML + 0.3, y: 5.6, w: 7.6, h: 1.3, fontSize: 15, color: WHITE, valign: "middle" });
+}
+
+// ================================================================= 36. MACHINE LEARNING: 2D INTERACTION
+{
+  const s = pres.addSlide({ masterName: "CONTENT", sectionTitle: "Makine öğrenmesi" });
+  slideHeader(s, "Makine öğrenmesi");
+  title(s, "Ortak etki: Başlangıç geliri × Yatırım oranı");
+  image(s, FIGURE("21_ml_interaction_2d.png"), ML, 1.55, CW, 4.45,
+    "Ülke içi görevde Random Forest, XGBoost ve LightGBM için başlangıç geliri ve yatırım oranının iki boyutlu kısmi bağımlılık yüzeyi");
+  card(s, ML, 6.12, CW, 0.8, { fill: INK, line: INK });
+  text(s, "Doğrusal FE modeli paralel düz çizgiler varsayar. Ağaç modelleri ise **düşük başlangıç geliri + yüksek yatırım** bölgesinde (sol üst, mavi) daha güçlü pozitif büyüme sapması, yüksek gelir + düşük yatırımda (sağ alt, kiremit) belirgin yavaşlama yakalıyor.",
+    { x: ML + 0.3, y: 6.12, w: CW - 0.6, h: 0.8, fontSize: 15, color: WHITE, valign: "middle" });
 }
 
 // ================================================================= 33. TURKEY
