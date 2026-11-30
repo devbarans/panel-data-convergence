@@ -451,7 +451,7 @@ Dosya yoksa rapor ve sunum yine üretilir, kapaktaki bu alanlar boş kalır.
 
 ### Görsel tasarım
 
-Rapor, sunum, poster ve grafikler ortak bir renk paleti kullanır. Random Forest mavi, XGBoost turuncu, LightGBM yeşil gösterilir. Çizgi tipi, işaretçi ve tarama desenleri serileri baskıda da ayırır. Palet `config/visual_theme.json` dosyasındadır.
+Rapor, sunum ve poster kırık beyaz zemin tonları ve koyu başlıklarla aynı görsel dili kullanır. Random Forest için füme mavi, XGBoost için kiremit ve LightGBM için zeytin yeşili kullanılır. Çizgi tipleri, işaretçiler ve tarama desenleri de modelleri ayırt etmeyi sağlar. [Ortak renk paleti](config/visual_theme.json)
 
 ---
 

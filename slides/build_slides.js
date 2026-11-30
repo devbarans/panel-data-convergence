@@ -120,9 +120,9 @@ function text(s, content, o) {
   s.addText(content, { fontFace: BODY, color: INK, margin: 0, isTextBox: true, valign: "top", ...o });
 }
 function card(s, x, y, w, h, o = {}) {
-  s.addShape(pres.ShapeType.roundRect, {
-    x, y, w, h, rectRadius: 0.08,
-    fill: { color: o.fill || CARD }, line: { color: o.line || MID, width: 1 },
+  s.addShape(pres.ShapeType.rect, {
+    x, y, w, h,
+    fill: { color: o.fill || CARD }, line: { color: o.line || SOFT, width: 0.8 },
     objectName: o.name || "Card",
   });
 }
@@ -166,7 +166,7 @@ function image(s, file, x, y, w, h, alt) {
 }
 function table(s, rows, o) {
   const size = o.fontSize || 14;
-  const border = () => ({ type: "solid", color: MID, pt: 1 });
+  const border = () => ({ type: "solid", color: SOFT, pt: 0.8 });
   const data = rows.map((r, ri) =>
     r.map((c, ci) => ({
       text: typeof c === "string"
@@ -203,8 +203,9 @@ function growthShade(growth) {
   const color = growth < 0 ? THEME.warm : THEME.accent;
   const strength = Math.min(1, Math.abs(growth) / 7);
   return [1, 3, 5].map((index) => {
+    const neutral = Number.parseInt(THEME.tint.slice(index, index + 2), 16);
     const channel = Number.parseInt(color.slice(index, index + 2), 16);
-    return Math.round(248 + strength * (channel - 248)).toString(16).padStart(2, "0");
+    return Math.round(neutral + strength * (channel - neutral)).toString(16).padStart(2, "0");
   }).join("");
 }
 function coverGrid(s, x0, y0) {
@@ -227,7 +228,7 @@ function coverGrid(s, x0, y0) {
       });
     });
   });
-  text(s, "Her kare bir ülkenin beş yıllık dönemini gösterir. Mavi pozitif, turuncu negatif büyümedir. Koyu ton daha büyük değişimi gösterir.",
+  text(s, "Her kare bir ülke ve beş yıllık dönemdir. Mavi büyümeyi, kiremit daralmayı gösterir. Renk yoğunluğu ±7 yüzde puanda sabitlenir.",
     { x: x0, y: y0 + 0.45 + 8 * (cell + gap + 0.12), w: labelW + periods.length * (cell + gap), h: 0.65, fontSize: 12, color: MID });
 }
 

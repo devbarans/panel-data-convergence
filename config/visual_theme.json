@@ -1,25 +1,25 @@
 {
-  "ink": "#142D3D",
-  "text": "#304A58",
-  "muted": "#536A77",
-  "line": "#B9CDD7",
-  "grid": "#DAE6EC",
-  "tint": "#EDF4F7",
-  "accent": "#1A546C",
-  "warm": "#A44B21",
+  "ink": "#252D31",
+  "text": "#414A4B",
+  "muted": "#585F5C",
+  "line": "#CAC4B9",
+  "grid": "#E8E3DA",
+  "tint": "#F4F1EB",
+  "accent": "#344B59",
+  "warm": "#94473F",
   "models": {
-    "random_forest": "#1666A8",
-    "xgboost": "#C05216",
-    "lightgbm": "#087E64"
+    "random_forest": "#3A607B",
+    "xgboost": "#974940",
+    "lightgbm": "#586A3E"
   },
   "econometric": {
-    "pooled": "#617285",
-    "fe": "#247482",
-    "re": "#775B9D"
+    "pooled": "#6A655F",
+    "fe": "#476D65",
+    "re": "#78627D"
   },
   "countries": {
-    "TUR": "#AC354A",
-    "KOR": "#2364AA",
-    "ARG": "#987021"
+    "TUR": "#9B4640",
+    "KOR": "#396477",
+    "ARG": "#846B37"
   }
 }
