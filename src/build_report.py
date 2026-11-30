@@ -55,8 +55,10 @@ BLACK, DARK, MID, LIGHT, SHADE = (colors.HexColor(h) for h in ("#111111", "#3333
 STYLES = {
     "body": ParagraphStyle("body", fontName=BODY, fontSize=11, leading=15.5, alignment=TA_JUSTIFY,
                            textColor=BLACK, spaceAfter=7),
-    "h1": ParagraphStyle("h1", fontName=HEADING, fontSize=17, leading=21, textColor=BLACK, spaceBefore=6, spaceAfter=8),
-    "h2": ParagraphStyle("h2", fontName=HEADING, fontSize=13, leading=17, textColor=BLACK, spaceBefore=8, spaceAfter=5),
+    "h1": ParagraphStyle("h1", fontName=HEADING, fontSize=17, leading=21, textColor=BLACK, spaceBefore=6, spaceAfter=8,
+                         keepWithNext=1),
+    "h2": ParagraphStyle("h2", fontName=HEADING, fontSize=13, leading=17, textColor=BLACK, spaceBefore=8, spaceAfter=5,
+                         keepWithNext=1),
     "caption": ParagraphStyle("caption", fontName=BODY, fontSize=9.5, leading=12.5, textColor=DARK,
                               spaceBefore=3, spaceAfter=10),
     "cell": ParagraphStyle("cell", fontName=BODY, fontSize=9.5, leading=12, textColor=BLACK),
@@ -226,7 +228,9 @@ def content() -> list:
         "Bu çalışmada soruya panel veri yöntemleriyle yaklaşıyoruz. Penn World Table'ın Ekim 2025'te yayımlanan "
         f"11.0 sürümünden {N} ülkenin 1973–2023 verisiyle havuzlanmış EKK, sabit etkiler ve rassal etkiler modellerini "
         "tahmin ediyor, aralarında F, Breusch–Pagan, Hausman ve Mundlak testleriyle seçim yapıyoruz. Ayrıca aynı modeli "
-        "1991'de yayımlanan eski Penn World Table (sürüm 5) verisiyle tahmin edip iki sonucu karşılaştırıyoruz."))
+        "1991'de yayımlanan eski Penn World Table (sürüm 5) verisiyle tahmin edip iki sonucu karşılaştırıyoruz. Son "
+        "olarak Random Forest, XGBoost ve LightGBM algoritmalarıyla doğrusallık varsayımını kaldırıp aynı soruyu "
+        "makine öğrenmesi açısından sınıyoruz."))
     story.append(figure("01_turkey_korea.png", 15.5,
                         "<b>Şekil 1.</b> Türkiye, Güney Kore ve Arjantin'de kişi başı reel GSYH, 1960–2023 (bin $, "
                         "2021 fiyatları, logaritmik eksen). Kaynak: PWT 11.0, rgdpna / nüfus."))
@@ -512,7 +516,99 @@ def content() -> list:
         "açıklanamayan bir kısmı vardır."))
 
     # 9 ------------------------------------------------------------------
-    story.append(para("9. Sınırlılıklar", "h1"))
+    ml = S["ml"]["tasks"]
+    ml_names = {"random_forest": "Random Forest", "xgboost": "XGBoost", "lightgbm": "LightGBM"}
+    lv, wi = ml["level"], ml["within"]
+    best_level = max(ml_names, key=lambda n: lv["performance"][n]["r2"])
+    best_within = max(ml_names, key=lambda n: wi["performance"][n]["r2"])
+    pd_slopes = {n: wi["partial_dependence"][n]["ln_gdp0"]["slope"] for n in ml_names}
+    pd_level = {n: lv["partial_dependence"][n]["ln_gdp0"]["slope"] for n in ml_names}
+    half = {n: wi["implied_convergence"][n]["half_life"] for n in ml_names}
+    story.append(para("9. Makine öğrenmesi ile karşılaştırma", "h1"))
+    story.append(para(
+        "Buraya kadarki modellerin hepsi doğrusaldır: büyüme ile açıklayıcı değişkenler arasındaki ilişkinin her "
+        "gelir düzeyinde aynı eğime sahip olduğunu varsayar. Bu bölümde aynı veriye üç makine öğrenmesi algoritması "
+        "uygulanarak iki soru soruldu: (i) Doğrusallık varsayımı kaldırıldığında büyüme daha iyi tahmin edilebiliyor "
+        "mu? (ii) Esnek bir model de koşullu yakınsamayı buluyor mu? Ekonometri ile makine öğrenmesinin bu biçimde "
+        "birlikte kullanımı Mullainathan ve Spiess (2017) ile Athey ve Imbens (2019) tarafından önerilen çerçeveye "
+        "dayanır: makine öğrenmesi tahmin başarısını ve fonksiyon biçimini sınamak için, ekonometrik model ise "
+        "katsayıların yorumu ve hipotez testleri için kullanılır."))
+    story.append(para(
+        "<b>Algoritmalar.</b> <b>Random Forest</b> (Breiman, 2001), verinin rastgele alt örnekleri ve rastgele "
+        "değişken alt kümeleriyle çok sayıda karar ağacı kurar ve tahminlerin ortalamasını alır. <b>XGBoost</b> "
+        "(Chen ve Guestrin, 2016), ağaçları sırayla kurar; her yeni ağaç önceki ağaçların hatasını düzeltmeye "
+        "çalışır (gradyan artırma; Friedman, 2001) ve aşırı uyumu düzenlileştirme terimleriyle sınırlar. "
+        "<b>LightGBM</b> (Ke vd., 2017) de bir gradyan artırma yöntemidir; ağaçları yaprak bazında büyütür ve "
+        "değişkenleri histogramlara ayırarak hızlı çalışır."))
+    story.append(para(
+        "<b>Panel yapısına uygun doğrulama.</b> Panelde aynı ülkenin farklı dönemleri birbirine benzer. Gözlemler "
+        "rastgele bölünseydi model, test kümesindeki bir ülkeyi eğitim kümesindeki diğer dönemlerinden ezberleyerek "
+        "olduğundan başarılı görünürdü. Bu nedenle ülkeler beş gruba ayrıldı ve her seferinde bir grup test kümesi "
+        "olarak kullanıldı (ülkeye göre gruplanmış çapraz doğrulama). Bir ülkenin bütün dönemleri ya eğitimde ya "
+        "testtedir. Hiperparametreler yalnızca eğitim ülkeleri içinde, yine ülkeye göre gruplanmış dört katlı bir iç "
+        "çapraz doğrulamayla seçildi (iç içe çapraz doğrulama; Varma ve Simon, 2006). Böylece test ülkeleri model "
+        "seçimine hiç katılmaz."))
+    story.append(para(
+        "<b>İki görev.</b> <i>Düzey</i> görevinde büyüme; başlangıç geliri, yatırım, nüfus artışı, beşeri sermaye, "
+        "denize kıyısızlık ve dönem ile tahmin edilir; doğrusal karşılığı havuzlanmış EKK'dir. <i>Ülke içi</i> "
+        "görevinde büyüme ve açıklayıcılar ülke ortalamalarından sapma olarak yazılır, yani sabit etkiler "
+        "modelindeki dönüşüm uygulanır; doğrusal karşılığı FE tahmincisidir. Bu iki görev, Şekil 3'teki havuzlanmış "
+        "ve ülke içi ilişkinin makine öğrenmesindeki karşılığıdır."))
+    rows = [["Model", "Düzey: RMSE", "Düzey: R²", "Ülke içi: RMSE", "Ülke içi: R²"]]
+    for (ln, wn), label in [(("pooled_ols", "fe_ols"), "Doğrusal (Havuzlanmış EKK / FE)")] + \
+            [((n, n), ml_names[n]) for n in ml_names]:
+        a, b = lv["performance"][ln], wi["performance"][wn]
+        rows.append([label, num(a["rmse"], 3), f"{num(a['r2'], 3)} ({num(a['r2_fold_sd'], 3)})",
+                     num(b["rmse"], 3), f"{num(b['r2'], 3)} ({num(b['r2_fold_sd'], 3)})"])
+    story.append(table(rows, [5.2, 2.6, 2.8, 2.6, 2.8], ["l", "c", "c", "c", "c"]))
+    story.append(para("<b>Tablo 7.</b> Görülmemiş ülkelerde tahmin başarısı. RMSE yüzde puan cinsindendir. "
+                      "Parantez içinde beş test grubundaki R² değerlerinin standart sapması.", "caption"))
+    worse = [ml_names[n] for n in ml_names if lv["performance"][n]["r2"] < lv["performance"]["pooled_ols"]["r2"]]
+    weaker = (f"; düzey görevinde ise {', '.join(worse)} havuzlanmış EKK'nin gerisinde kalır" if worse else
+              "; düzey görevinde de üçü havuzlanmış EKK'den iyidir")
+    story.append(para(
+        f"Ülke içi görevde en iyi sonucu {ml_names[best_within]} verir: test ülkelerinde R² "
+        f"{num(wi['performance'][best_within]['r2'], 3)}, FE tahmincisinde {num(wi['performance']['fe_ols']['r2'], 3)}. "
+        f"Düzey görevinde de en iyi model {ml_names[best_level]} olur "
+        f"(R² {num(lv['performance'][best_level]['r2'], 3)}, havuzlanmış EKK {num(lv['performance']['pooled_ols']['r2'], 3)}). "
+        f"Ülke içi görevde üç algoritma da FE'yi geride bırakır{weaker}. Kazanç sınırlıdır: R² değerleri her durumda düşüktür ve "
+        "beş test grubu arasındaki dağılım kazancın büyüklüğüyle aynı mertebededir. Beş yıllık büyümenin büyük kısmı "
+        "bu değişkenlerle açıklanamayan şoklardan gelir; esnek bir model bu durumu değiştirmez."))
+    story.append(figure("09_ml_performance.png", 16,
+                        "<b>Şekil 8.</b> Görülmemiş ülkelerde R² (ülkeye göre gruplanmış beş katlı çapraz doğrulama). "
+                        "Hata çubukları beş test grubu arasındaki standart sapmadır."))
+    story.append(para(
+        "<b>Hangi değişkenler önemli?</b> Permütasyon önemi, bir değişkenin değerleri test kümesinde rastgele "
+        "karıştırıldığında tahmin hatasının ne kadar arttığını ölçer. Düzey görevinde değişkenlerin önemi birbirine "
+        "yakındır. Ülke içi görevde ise başlangıç geliri açık ara en önemli değişkendir: üç algoritmada da hatayı "
+        "diğer değişkenlerin birkaç katı artırır (Şekil 9). Bu, ekonometrik bulgunun doğrusal olmayan modellerde "
+        "de geçerli olduğunu gösterir: ülke etkileri ayıklandığında büyümeyi en iyi açıklayan şey, ülkenin kendi "
+        "denge düzeyine olan uzaklığıdır."))
+    story.append(figure("10_ml_importance.png", 16,
+                        "<b>Şekil 9.</b> Permütasyon önemi: değişken karıştırıldığında test ülkelerindeki RMSE artışı "
+                        "(beş test grubunun ortalaması)."))
+    story.append(para(
+        "<b>Yakınsama makine öğrenmesinde de var mı?</b> Kısmi bağımlılık eğrisi, diğer değişkenler veri setindeki "
+        "değerlerinde tutulurken tek bir değişkenin değiştirilmesiyle ortalama tahminin nasıl değiştiğini gösterir "
+        "(Friedman, 2001). Şekil 10'da başlangıç gelirinin kısmi bağımlılık eğrileri doğrusal modelin eğimiyle "
+        "karşılaştırılmıştır. Düzey görevinde eğriler yataya yakındır; ortalama eğimleri "
+        f"{num(max(pd_level.values()))} ile {num(min(pd_level.values()))} arasındadır. Ülke içi görevde ise eğriler belirgin biçimde "
+        f"aşağı iner; ortalama eğimler {', '.join(num(v) for v in pd_slopes.values())} (sırasıyla Random Forest, "
+        f"XGBoost, LightGBM) ve FE katsayısı {num(fe_gdp['estimate'])} ile aynı büyüklüktedir. Bu eğimlerin ima ettiği "
+        f"yarılanma süreleri {', '.join(str(round(v)) for v in half.values())} yıldır. Eğriler ayrıca ilişkinin "
+        "doğrusal olmadığını gösterir: bir ülke kendi ortalama gelirinin altındayken yakınsama daha hızlıdır, "
+        "ortalamanın belirgin biçimde üzerine çıktığında eğri düzleşir."))
+    story.append(figure("11_ml_partial_dependence.png", 16,
+                        "<b>Şekil 10.</b> Başlangıç gelirinin kısmi bağımlılık eğrileri (merkezlenmiş) ve doğrusal "
+                        "modelin eğimi. Eğriler 5. ve 95. yüzdelikler arasında çizilmiştir."))
+    story.append(para(
+        "Sonuç olarak makine öğrenmesi algoritmaları ekonometrik bulguları tersine çevirmez, aksine destekler: "
+        "havuzlanmış veride zayıf olan yakınsama ilişkisi, ülke içi boyutta doğrusallık varsayılmadan da güçlü "
+        "biçimde ortaya çıkar. Buna karşılık bu modeller katsayı, standart hata ve hipotez testi üretmez; nedensel "
+        "yorum ve model seçimi için ekonometrik çerçeve gereklidir."))
+
+    # 10 -----------------------------------------------------------------
+    story.append(para("10. Sınırlılıklar", "h1"))
     story += bullets([
         "<b>Dinamik yapı.</b> Başlangıç geliri gecikmeli bağımlı değişken gibi davrandığı için FE tahmini Nickell "
         f"yanlılığı taşıyabilir. T = {T} ile yanlılık azalır ama sıfırlanmaz.",
@@ -522,10 +618,13 @@ def content() -> list:
         "büyüme hesabına girer. PWT sürümleri arasındaki revizyonlar da tahminleri etkileyebilir.",
         "<b>Nedensellik.</b> Katsayılar koşullu ilişkileri gösterir. Yatırım büyümeyi etkilediği gibi büyümeden de "
         "etkilenir; nedensel bir yorum için araç değişken ya da GMM gibi yöntemler gerekir.",
+        "<b>Makine öğrenmesi modelleri.</b> Ülke içi görevde ülke ortalaması bütün dönemlerden hesaplanır; bu "
+        "nedenle makine öğrenmesi modelleri de FE ile aynı dinamik panel yanlılığını taşır. Kısmi bağımlılık "
+        "eğrileri ilişki gösterir, nedensellik göstermez; ilişkili değişkenler varken yorumları dikkat ister.",
     ])
 
-    # 10 -----------------------------------------------------------------
-    story.append(para("10. Sonuç", "h1"))
+    # 11 -----------------------------------------------------------------
+    story.append(para("11. Sonuç", "h1"))
     story.append(para(
         f"Bu çalışmada {N} ülkenin 1973–2023 verisiyle beşeri sermayeyle genişletilmiş bir büyüme regresyonu panel "
         "veri yöntemleriyle tahmin edildi. F, Breusch–Pagan, Hausman ve Mundlak testleri aynı sonuca işaret ediyor: "
@@ -536,6 +635,11 @@ def content() -> list:
         f"etkileri yok sayıldığında bu süre {round(speed['pooled']['half_life'])} yıla çıkıyor. Yatırım oranı, aynı "
         "ülke içinde de büyümeyle güçlü ve anlamlı biçimde ilişkili. 1991 verisiyle 2025 verisi aynı yönü gösteriyor; "
         "ancak katsayıların büyüklüğü veri sürümüne ve panelin uzunluğuna duyarlı."))
+    story.append(para(
+        "Random Forest, XGBoost ve LightGBM ile yapılan karşılaştırma bu sonucu doğrusallık varsayımı olmadan da "
+        "doğruluyor. Görülmemiş ülkelerde tahmin başarısı doğrusal modellere göre bir miktar artıyor ama düşük "
+        "kalıyor; ülke içi boyutta ise başlangıç geliri en önemli değişken oluyor ve kısmi bağımlılık eğimleri FE "
+        "katsayısıyla aynı büyüklükte çıkıyor."))
     story.append(para(
         "Kısacası, \"yoksul ülkeler arayı kapatıyor mu?\" sorusunun cevabı hangi yöntemin kullanıldığına bağlıdır. "
         "Havuzlanmış veri zayıf ve oynak bir ilişki gösterirken, panel verinin ülke içi boyutu belirgin bir "
@@ -552,18 +656,25 @@ def content() -> list:
     for ref in [
         "Acemoglu, D. ve Molina, C. (2022). Converging to converge? A comment. <i>NBER Macroeconomics Annual</i>, 36, 425–442.",
         "Arellano, M. ve Bond, S. (1991). Some tests of specification for panel data: Monte Carlo evidence and an application to employment equations. <i>Review of Economic Studies</i>, 58(2), 277–297.",
+        "Athey, S. ve Imbens, G. W. (2019). Machine learning methods that economists should know about. <i>Annual Review of Economics</i>, 11, 685–725.",
         "Baltagi, B. H. (2021). <i>Econometric Analysis of Panel Data</i> (6. baskı). Springer.",
         "Blundell, R. ve Bond, S. (1998). Initial conditions and moment restrictions in dynamic panel data models. <i>Journal of Econometrics</i>, 87(1), 115–143.",
+        "Breiman, L. (2001). Random forests. <i>Machine Learning</i>, 45(1), 5–32.",
         "Breusch, T. S. ve Pagan, A. R. (1980). The Lagrange multiplier test and its applications to model specification in econometrics. <i>Review of Economic Studies</i>, 47(1), 239–253.",
+        "Chen, T. ve Guestrin, C. (2016). XGBoost: a scalable tree boosting system. <i>Proceedings of the 22nd ACM SIGKDD International Conference on Knowledge Discovery and Data Mining</i>, 785–794.",
         "Feenstra, R. C., Inklaar, R. ve Timmer, M. P. (2015). The next generation of the Penn World Table. <i>American Economic Review</i>, 105(10), 3150–3182. Veri: Penn World Table 11.0 (Ekim 2025), www.ggdc.net/pwt.",
+        "Friedman, J. H. (2001). Greedy function approximation: a gradient boosting machine. <i>Annals of Statistics</i>, 29(5), 1189–1232.",
         "Hausman, J. A. (1978). Specification tests in econometrics. <i>Econometrica</i>, 46(6), 1251–1271.",
         "Islam, N. (1995). Growth empirics: a panel data approach. <i>Quarterly Journal of Economics</i>, 110(4), 1127–1170.",
+        "Ke, G., Meng, Q., Finley, T., Wang, T., Chen, W., Ma, W., Ye, Q. ve Liu, T.-Y. (2017). LightGBM: a highly efficient gradient boosting decision tree. <i>Advances in Neural Information Processing Systems</i>, 30, 3146–3154.",
         "Kremer, M., Willis, J. ve You, Y. (2022). Converging to convergence. <i>NBER Macroeconomics Annual</i>, 36, 337–412.",
         "Mankiw, N. G., Romer, D. ve Weil, D. N. (1992). A contribution to the empirics of economic growth. <i>Quarterly Journal of Economics</i>, 107(2), 407–437.",
+        "Mullainathan, S. ve Spiess, J. (2017). Machine learning: an applied econometric approach. <i>Journal of Economic Perspectives</i>, 31(2), 87–106.",
         "Mundlak, Y. (1978). On the pooling of time series and cross section data. <i>Econometrica</i>, 46(1), 69–85.",
         "Nickell, S. (1981). Biases in dynamic models with fixed effects. <i>Econometrica</i>, 49(6), 1417–1426.",
         "Pesaran, M. H. (2021). General diagnostic tests for cross-sectional dependence in panels. <i>Empirical Economics</i>, 60, 13–50.",
         "Summers, R. ve Heston, A. (1991). The Penn World Table (Mark 5): an expanded set of international comparisons, 1950–1988. <i>Quarterly Journal of Economics</i>, 106(2), 327–368.",
+        "Varma, S. ve Simon, R. (2006). Bias in error estimation when using cross-validation for model selection. <i>BMC Bioinformatics</i>, 7, 91.",
         "Wooldridge, J. M. (2010). <i>Econometric Analysis of Cross Section and Panel Data</i> (2. baskı). MIT Press.",
     ]:
         story.append(para(ref, "reference"))
