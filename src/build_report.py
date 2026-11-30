@@ -1,7 +1,6 @@
 """Build the written report (PDF).
 
-Light theme, grayscale only, readable on a black-and-white photocopy. Every number is read
-from outputs/results.json; nothing is typed by hand. The report text is Turkish.
+The Turkish report uses the saved analysis results and grayscale figures.
 
 Input : outputs/results.json, outputs/figures/*.png, config/authors.json (optional)
 Output: report/panel_data_report.pdf
@@ -175,10 +174,12 @@ def cover(c, doc):
     c.setFillColor(DARK)
     c.drawString(2.5 * cm, h - 9.8 * cm, f"Panel veri ile {S['data']['N']} ülkede ekonomik büyüme ve yakınsama, 1973–2023")
     c.setFont(BODY, 11.5)
-    c.drawString(2.5 * cm, h - 10.7 * cm, "Veri: Penn World Table 11.0 · Yöntem: Havuzlanmış EKK, sabit etkiler, rassal etkiler")
+    c.drawString(2.5 * cm, h - 10.7 * cm, "Penn World Table 11.0 · Panel ekonometri ve makine öğrenmesi")
+    c.setFont("Body-B", 11.5)
+    c.drawString(2.5 * cm, h - 11.35 * cm, "Random Forest · XGBoost · LightGBM")
     c.setStrokeColor(BLACK)
     c.setLineWidth(1.4)
-    c.line(2.5 * cm, h - 11.6 * cm, 9 * cm, h - 11.6 * cm)
+    c.line(2.5 * cm, h - 12.0 * cm, 9 * cm, h - 12.0 * cm)
 
     authors = COVER["authors"] or [("", "")]
     fields = [("Hazırlayanlar" if i == 0 else "", f"{name}  ·  {sid}" if name else "")
@@ -216,9 +217,9 @@ def content() -> list:
     story.append(para("1. Giriş", "h1"))
     story.append(para(
         f"1973'te Türkiye'de kişi başı gelir {num(intro['TUR_1973'], 1)} bin dolar, Güney Kore'de "
-        f"{num(intro['KOR_1973'], 1)} bin dolardı (2021 fiyatlarıyla). Türkiye yaklaşık iki kat öndeydi. 2023'e "
-        f"gelindiğinde tablo tersine döndü: Kore {num(intro['KOR_2023'], 1)} bin, Türkiye {num(intro['TUR_2023'], 1)} "
-        "bin dolar. Aynı dönemde Arjantin, 1960'ta üç ülkenin en zengini iken en geriye düştü (Şekil 1)."))
+        f"{num(intro['KOR_1973'], 1)} bin dolardı (zincirlenmiş satın alma gücü paritesiyle, 2021 doları). "
+        f"2023'te bu değerler Güney Kore'de {num(intro['KOR_2023'], 1)} bin, Türkiye'de "
+        f"{num(intro['TUR_2023'], 1)} bin dolardı. Şekil 1, üç ülkenin kişi başı gelir serilerini gösteriyor."))
     story.append(para(
         "Bu tablo büyüme iktisadının eski bir sorusunu yeniden gündeme getiriyor: Ülkeler neden farklı hızlarda "
         "büyür ve yoksul ülkeler zengin ülkelere yetişir mi? Solow modeline göre her ülke kendi denge gelir düzeyine "
@@ -227,13 +228,13 @@ def content() -> list:
     story.append(para(
         "Bu çalışmada soruya panel veri yöntemleriyle yaklaşıyoruz. Penn World Table'ın Ekim 2025'te yayımlanan "
         f"11.0 sürümünden {N} ülkenin 1973–2023 verisiyle havuzlanmış EKK, sabit etkiler ve rassal etkiler modellerini "
-        "tahmin ediyor, aralarında F, Breusch–Pagan, Hausman ve Mundlak testleriyle seçim yapıyoruz. Ayrıca aynı modeli "
-        "1991'de yayımlanan eski Penn World Table (sürüm 5) verisiyle tahmin edip iki sonucu karşılaştırıyoruz. Son "
-        "olarak Random Forest, XGBoost ve LightGBM algoritmalarıyla doğrusallık varsayımını kaldırıp aynı soruyu "
-        "makine öğrenmesi açısından sınıyoruz."))
+        "tahmin ediyoruz. PWT 5 üzerinde benzer bir model kurup ortak değişkenlerin katsayılarını karşılaştırıyoruz. "
+        "<b>Random Forest, XGBoost ve LightGBM</b> ile doğrusal modellerin geriye dönük tahmin başarısını "
+        "karşılaştırıyor ve başlangıç geliriyle büyüme arasındaki ilişkiyi inceliyoruz."))
     story.append(figure("01_turkey_korea.png", 15.5,
                         "<b>Şekil 1.</b> Türkiye, Güney Kore ve Arjantin'de kişi başı reel GSYH, 1960–2023 (bin $, "
-                        "2021 fiyatları, logaritmik eksen). Kaynak: PWT 11.0, rgdpna / nüfus."))
+                        "2021 doları, zincirlenmiş satın alma gücü paritesi, logaritmik eksen). "
+                        "Kaynak: PWT 11.0, rgdpe / nüfus."))
 
     # 2 ------------------------------------------------------------------
     story.append(para("2. Panel veri", "h1"))
@@ -276,8 +277,8 @@ def content() -> list:
     ], [2.6, 4.4, 4.5, 4.5]))
     story.append(para("<b>Tablo 1.</b> Üç tahmin edicinin karşılaştırması.", "caption"))
     story.append(para(
-        "Tahmin ediciler arasında seçim üç testle yapılır. <b>F testi</b> tüm ülke etkilerinin eşit olduğu "
-        "hipotezini sınar; reddedilirse havuzlanmış EKK yetersizdir. <b>Breusch–Pagan LM testi</b> ülke etkisi "
+        "Model seçimi dört testle değerlendirilir. <b>F testi</b> havuzlanmış modelin ülke etkileri üzerine "
+        "koyduğu kısıtları sınar. <b>Breusch–Pagan LM testi</b> ülke etkisi "
         "varyansının sıfır olduğunu sınar; reddedilirse rassal etkiler havuzlanmış EKK'ye tercih edilir. "
         "<b>Hausman testi</b> FE ve RE katsayıları arasındaki farkın sistematik olup olmadığına bakar. Fark "
         "anlamlıysa ülke etkileri açıklayıcılarla ilişkilidir, RE tutarsızdır ve FE tercih edilir. Hausman testi "
@@ -367,7 +368,7 @@ def content() -> list:
         "büyüme katsayısından yıllık yakınsama hızı hesaplanabilir. FE tahmini yılda yaklaşık "
         f"%{num(speed['fe']['lambda'] * 100, 1)} yakınsamaya karşılık gelir; bir ülke kendi denge düzeyine olan "
         f"uzaklığının yarısını yaklaşık {round(speed['fe']['half_life'])} yılda kapatır. Havuzlanmış EKK ile bu süre "
-        f"{round(speed['pooled']['half_life'])} yıldır. Aradaki fark, ülke etkisinin yok sayılmasından kaynaklanır."))
+        f"{round(speed['pooled']['half_life'])} yıldır. Bu süreler, tahmin edilen katsayıların ima ettiği değerlerdir."))
     story.append(para(
         "<b>Yatırım oranı.</b> Üç modelde de pozitif ve %1 düzeyinde anlamlıdır. FE tahminine göre yatırım "
         f"oranının 10 puan yüksek olduğu dönemde yıllık büyüme yaklaşık {num(10 * fe_inv['estimate'], 1)} puan "
@@ -384,8 +385,8 @@ def content() -> list:
     F_, BP, H, M = tests["f_poolability"], tests["breusch_pagan_lm"], tests["hausman"], tests["mundlak"]
     story.append(table([
         ["Test", "Sıfır hipotezi", "İstatistik", "p-değeri", "Karar"],
-        ["F", "Tüm ülke etkileri eşit", f"F({F_['df'][0]}; {thousands(F_['df'][1])}) = {num(F_['statistic'])}",
-         p_value(F_['p']), "Ülke etkileri var"],
+        ["F", "Kıyısızlık dışında ülke etkisi yok", f"F({F_['df'][0]}; {thousands(F_['df'][1])}) = {num(F_['statistic'])}",
+         p_value(F_['p']), "Klasik test H₀'ı reddeder"],
         ["Breusch–Pagan LM", "Var(μ<sub>i</sub>) = 0", f"χ²({BP['df']}) = {num(BP['statistic'])}", p_value(BP['p']),
          "RE &gt; havuzlanmış EKK"],
         ["Hausman", "μ<sub>i</sub> açıklayıcılarla ilişkisiz", f"χ²({H['df']}) = {num(H['statistic'])}",
@@ -395,11 +396,9 @@ def content() -> list:
     ], [3.4, 4.3, 3.4, 1.8, 3.1], ["l", "l", "c", "c", "l"]))
     story.append(para("<b>Tablo 4.</b> Model seçimi testleri.", "caption"))
     story.append(para(
-        "F testi ülke etkilerinin olmadığı hipotezini açıkça reddeder; havuzlanmış EKK uygun değildir. Breusch–Pagan "
-        "testi de ülkeye özgü bir varyans bileşeni olduğunu gösterir. Hausman testi ve ondan bağımsız olarak "
-        "kümelenmiş standart hatalarla yapılan Mundlak testi, ülke etkilerinin açıklayıcılarla ilişkili olduğunu "
-        "gösterir. Bu nedenle yorumlarımızı sabit etkiler modeline dayandırıyoruz. Sezgisel olarak bu sonuç "
-        "şaşırtıcı değildir: iyi kurumlara sahip bir ülkenin hem yatırım oranı yüksek hem de denge geliri yüksektir."))
+        "F, Breusch–Pagan ve Hausman testleri klasik varsayımlara dayanır. Seri korelasyon ve değişen varyans "
+        "bulguları nedeniyle model seçimi yorumunda ülke düzeyinde kümelenmiş Mundlak testine ağırlık veriyoruz. "
+        "Bu test ülke etkilerinin açıklayıcılarla ilişkili olduğuna işaret ediyor ve sabit etkiler yaklaşımını destekliyor."))
 
     story.append(para("5.4. Varsayım testleri", "h2"))
     W, MW, CD = tests["wooldridge"], tests["modified_wald"], tests["pesaran_cd"]
@@ -418,8 +417,8 @@ def content() -> list:
         "Hatalarda hem seri korelasyon hem de ülkeler arasında değişen varyans vardır. Bu durumda klasik standart "
         "hatalar güvenilmezdir. Ülke düzeyinde kümelenmiş standart hatalar her iki soruna karşı da dayanıklıdır; "
         f"bu çalışmada FE katsayılarının kümelenmiş standart hataları klasik olanlardan %{round(min(ratio) * 100)} ile "
-        f"%{round(max(ratio) * 100)} arasında daha büyüktür. Pesaran CD testi, dönem etkileri modele girdikten sonra "
-        "ülkeler arasında anlamlı bir hata korelasyonu kalmadığını gösterir."))
+        f"%{round(max(ratio) * 100)} arasında daha büyüktür. Uygulanan Pesaran CD testinde sıfır hipotezi "
+        f"reddedilemedi (p = {num(CD['p'], 3)})."))
 
     # 6 ------------------------------------------------------------------
     story.append(para("6. Güncel tartışma: yakınsamaya doğru mu?", "h1"))
@@ -435,21 +434,20 @@ def content() -> list:
         "Şekil 5'te her beş yıllık dönem için ayrı bir yatay kesit regresyonu yapılmış ve büyümenin başlangıç "
         "gelirine eğimi çizilmiştir. Eski veride (PWT 5, 1960–85) eğim her dönemde pozitiftir, yani zengin ülkeler "
         f"daha hızlı büyümüştür. Yeni veride eğim çoğu dönemde negatiftir ve 2008–13 döneminde {num(cs['2008'])} ile en "
-        f"düşük değerine iner. 2018–23 döneminde ise yeniden pozitiftir ({num(cs['2018'])}); pandemi döneminin bu "
-        "eğilimi bozup bozmadığı ilerideki verilerle görülecektir."))
+        f"düşük değerine iner. 2018–23 döneminde yeniden pozitiftir ({num(cs['2018'])}). Bu eğimler, dönemler "
+        "arasındaki betimleyici değişimi gösterir."))
     story.append(figure("04_convergence.png", 15.5,
                         "<b>Şekil 5.</b> Koşulsuz yakınsama: her dönem için büyümenin başlangıç gelirine yatay kesit "
                         "eğimi. Pozitif değer ıraksamayı, negatif değer yakınsamayı gösterir."))
     story.append(para(
         "Şekildeki eğimler küçüktür ve dönemden döneme oynaktır. Buna karşılık sabit etkiler modelindeki ülke içi "
-        f"yakınsama katsayısı ({num(fe_gdp['estimate'])}) hem büyük hem de kesin olarak tahmin edilmiştir. Bu sonuç, "
-        "Acemoglu ve Molina'nın vurguladığı gibi, ülkelerin ortak bir düzeye değil kendi denge düzeylerine "
-        "yakınsadığı görüşüyle uyumludur."))
+        f"yakınsama katsayısı ({num(fe_gdp['estimate'])}) daha belirgin biçimde negatiftir. Bu örüntü ülkelerin "
+        "kendi denge düzeylerine yakınsadığı görüşüyle uyumludur."))
 
     # 7 ------------------------------------------------------------------
     story.append(para("7. Eski veri, yeni veri ve panelin uzunluğu", "h1"))
     story.append(para(
-        "Aynı model 1991'de yayımlanan Penn World Table 5 verisiyle (Summers ve Heston, 1991; 125 ülke, 1960–85, "
+        "Benzer bir model 1991'de yayımlanan Penn World Table 5 verisiyle (Summers ve Heston, 1991; 125 ülke, 1960–85, "
         "T = 5) de tahmin edildi. Bu veri setinde yatırım oranı yerine tasarruf oranı, beşeri sermaye yerine OPEC "
         "ve komünist rejim göstergeleri bulunur. Tablo 6 ortak değişkenlerin sonuçlarını karşılaştırır."))
 
@@ -457,7 +455,7 @@ def content() -> list:
         c = coef(model, variable, source)
         return f"{num(c['estimate'], 3)}{stars(c['p'])}"
 
-    story.append(table([
+    historical_comparison = table([
         ["", "Havuzlanmış EKK<br/>PWT 5, 1960–85", "Havuzlanmış EKK<br/>PWT 11, 1973–2023",
          "Sabit Etkiler<br/>PWT 5, 1960–85", "Sabit Etkiler<br/>PWT 11, 1973–2023"],
         ["ln(Başlangıç GSYH)", cell(OLS, "ln_gdp0", K), cell(OLS, "ln_gdp0", S), cell(FE, "ln_gdp0", K),
@@ -470,25 +468,25 @@ def content() -> list:
          f"{N} × {T}"],
         ["Hausman", "", "", f"χ²({K['tests']['hausman']['df']}) = {num(K['tests']['hausman']['statistic'], 1)}",
          f"χ²({H['df']}) = {num(H['statistic'], 1)}"],
-    ], [3.6, 3.1, 3.1, 3.1, 3.1], ["l", "c", "c", "c", "c"]))
-    story.append(para("<b>Tablo 6.</b> Eski ve yeni veriyle sonuçlar. Kümelenmiş standart hatalara göre anlamlılık: "
-                      "*** p &lt; 0,01; ** p &lt; 0,05. Yeni modelde ayrıca beşeri sermaye ve denize kıyısız göstergesi "
-                      "bulunur.", "caption"))
+    ], [3.6, 3.1, 3.1, 3.1, 3.1], ["l", "c", "c", "c", "c"])
+    story.append(KeepTogether([historical_comparison, para(
+        "<b>Tablo 6.</b> Eski ve yeni veriyle sonuçlar. Kümelenmiş standart hatalara göre anlamlılık: "
+        "*** p &lt; 0,01; ** p &lt; 0,05. Yeni modelde ayrıca beşeri sermaye ve denize kıyısız göstergesi "
+        "bulunur.", "caption")]))
     story.append(para(
-        "İşaretler iki veride de aynıdır ve Hausman testi her iki veride FE'yi seçer. Buna karşılık FE yakınsama "
+        "Başlangıç geliri katsayısı iki veride de negatiftir. FE yakınsama "
         f"katsayısı eski veride {num(coef(FE, 'ln_gdp0', K)['estimate'])}, yeni veride {num(fe_gdp['estimate'])} olur ve "
-        "nüfus artışının FE etkisi kaybolur. Bu farkın birkaç kaynağı vardır: farklı dönem, farklı ülke kümesi, "
-        "yıllar içinde revize edilmiş ulusal hesaplar ve panelin uzunluğu."))
+        "nüfus artışı katsayısı yeni veride sıfıra yakındır. Dönemler, ülke grupları, değişken tanımları, veri "
+        "revizyonları ve panel uzunluğu birlikte değişir."))
     length = S["panel_length_effect"]
     story.append(para(
-        "Son etkiyi ayırmak için aynı ülkelerle panel 1973'ten başlatılıp her adımda bir dönem uzatıldı (Şekil 6). "
+        "Katsayının panel uzunluğuna duyarlılığını görmek için aynı ülkelerle panel her adımda bir dönem uzatıldı (Şekil 6). "
         "Bu modelde başlangıç geliri, gelir düzeyi cinsinden yazıldığında gecikmeli bağımlı değişkendir. Nickell "
         "(1981), böyle modellerde FE tahmininin yaklaşık 1/T mertebesinde yanlı olduğunu göstermiştir. "
         f"T = {length[0]['T']} iken katsayı {num(length[0]['estimate'])}, T = {T} iken "
         f"{num(length[-1]['estimate'])} olur. Katsayının panel uzadıkça sıfıra doğru gelmesi Nickell "
-        "yanlılığıyla uyumludur. Ancak her adımda yeni yıllar da eklendiği için bu grafik yanlılığın kesin kanıtı "
-        "değildir; daha kesin bir sonuç için fark ya da sistem GMM tahmincileri (Arellano ve Bond, 1991; Blundell ve "
-        "Bond, 1998) kullanılmalıdır."))
+        "yanlılığıyla uyumludur. Her adımda kapsanan yıllar da değişir. Yarılanma süresi bu yanlılığa duyarlı bir "
+        "tahmindir. Fark veya sistem GMM, araç geçerliliği altında ayrı bir sağlamlık analizi sağlayabilir."))
     story.append(figure("06_panel_length.png", 14,
                         "<b>Şekil 6.</b> Panel uzunluğuna göre FE yakınsama katsayısı ve %95 güven aralığı. Tüm "
                         f"tahminler aynı {N} ülkeyle yapılmıştır."))
@@ -509,11 +507,7 @@ def content() -> list:
         f"{num(periods[1978]['residual'], 1)}, 1998–03'te {num(periods[1998]['residual'], 1)} puandır. Bu dönemler "
         "1970'lerin sonundaki ödemeler dengesi krizine ve 1999 depremi ile 2001 bankacılık krizine denk gelir; yatırım "
         "ve nüfus gibi yavaş değişen değişkenler bu tür şokları yakalayamaz. 2018–23 döneminde ise büyüme modelin "
-        f"{num(periods[2018]['residual'], 1)} puan üzerindedir. Bu dönemde yatırım oranı düşmüş, başlangıç geliri "
-        "yükselmiş ve pandemiyi içeren dönem etkisi tüm ülkelerde büyümeyi aşağı çekmiştir; dolayısıyla model daha "
-        "düşük bir büyüme bekler. (Nüfus artışı da yavaşlamıştır, ancak FE modelinde nüfus katsayısı sıfıra yakın "
-        "olduğundan bu, beklenen büyümeyi değiştirmez.) Gerçekleşen yüksek büyümenin modeldeki değişkenlerle "
-        "açıklanamayan bir kısmı vardır."))
+        f"{num(periods[2018]['residual'], 1)} puan üzerindedir. Bunlar aynı örneklem üzerindeki uyum farklarıdır."))
 
     # 9 ------------------------------------------------------------------
     ml = S["ml"]["tasks"]
@@ -523,16 +517,12 @@ def content() -> list:
     best_within = max(ml_names, key=lambda n: wi["performance"][n]["r2"])
     pd_slopes = {n: wi["partial_dependence"][n]["ln_gdp0"]["slope"] for n in ml_names}
     pd_level = {n: lv["partial_dependence"][n]["ln_gdp0"]["slope"] for n in ml_names}
-    half = {n: wi["implied_convergence"][n]["half_life"] for n in ml_names}
     story.append(para("9. Makine öğrenmesi ile karşılaştırma", "h1"))
     story.append(para(
-        "Buraya kadarki modellerin hepsi doğrusaldır: büyüme ile açıklayıcı değişkenler arasındaki ilişkinin her "
-        "gelir düzeyinde aynı eğime sahip olduğunu varsayar. Bu bölümde aynı veriye üç makine öğrenmesi algoritması "
-        "uygulanarak iki soru soruldu: (i) Doğrusallık varsayımı kaldırıldığında büyüme daha iyi tahmin edilebiliyor "
-        "mu? (ii) Esnek bir model de koşullu yakınsamayı buluyor mu? Ekonometri ile makine öğrenmesinin bu biçimde "
-        "birlikte kullanımı Mullainathan ve Spiess (2017) ile Athey ve Imbens (2019) tarafından önerilen çerçeveye "
-        "dayanır: makine öğrenmesi tahmin başarısını ve fonksiyon biçimini sınamak için, ekonometrik model ise "
-        "katsayıların yorumu ve hipotez testleri için kullanılır."))
+        "Ağaç tabanlı modeller, doğrusal büyüme denkleminin sabit eğim varsayımını gevşetir. Karşılaştırma "
+        "iki soruya odaklanıyor. Ağaç modelleri test ülkelerinde tahmin hatasını azaltıyor mu? Başlangıç "
+        "geliri ile büyüme tahmini arasındaki ilişki ülke içinde aşağı yönlü mü?"))
+    story.append(para("9.1. Random Forest, XGBoost ve LightGBM", "h2"))
     story.append(para(
         "<b>Algoritmalar.</b> <b>Random Forest</b> (Breiman, 2001), verinin rastgele alt örnekleri ve rastgele "
         "değişken alt kümeleriyle çok sayıda karar ağacı kurar ve tahminlerin ortalamasını alır. <b>XGBoost</b> "
@@ -540,20 +530,22 @@ def content() -> list:
         "çalışır (gradyan artırma; Friedman, 2001) ve aşırı uyumu düzenlileştirme terimleriyle sınırlar. "
         "<b>LightGBM</b> (Ke vd., 2017) de bir gradyan artırma yöntemidir; ağaçları yaprak bazında büyütür ve "
         "değişkenleri histogramlara ayırarak hızlı çalışır."))
+    story.append(para("9.2. Doğrulama ve değerlendirme kapsamı", "h2"))
     story.append(para(
-        "<b>Panel yapısına uygun doğrulama.</b> Panelde aynı ülkenin farklı dönemleri birbirine benzer. Gözlemler "
-        "rastgele bölünseydi model, test kümesindeki bir ülkeyi eğitim kümesindeki diğer dönemlerinden ezberleyerek "
-        "olduğundan başarılı görünürdü. Bu nedenle ülkeler beş gruba ayrıldı ve her seferinde bir grup test kümesi "
-        "olarak kullanıldı (ülkeye göre gruplanmış çapraz doğrulama). Bir ülkenin bütün dönemleri ya eğitimde ya "
-        "testtedir. Hiperparametreler yalnızca eğitim ülkeleri içinde, yine ülkeye göre gruplanmış dört katlı bir iç "
-        "çapraz doğrulamayla seçildi (iç içe çapraz doğrulama; Varma ve Simon, 2006). Böylece test ülkeleri model "
-        "seçimine hiç katılmaz."))
+        "Beş dış doğrulama katının her birinde bir ülke grubu test için ayrıldı. Her ülkenin tüm dönemleri "
+        "birlikte tutuldu. Hiperparametreler, yalnızca eğitim ülkeleri üzerinde ülkeye göre gruplanmış dört "
+        "iç katta RMSE'ye göre seçildi (Varma ve Simon, 2006)."))
     story.append(para(
         "<b>İki görev.</b> <i>Düzey</i> görevinde büyüme; başlangıç geliri, yatırım, nüfus artışı, beşeri sermaye, "
-        "denize kıyısızlık ve dönem ile tahmin edilir; doğrusal karşılığı havuzlanmış EKK'dir. <i>Ülke içi</i> "
-        "görevinde büyüme ve açıklayıcılar ülke ortalamalarından sapma olarak yazılır, yani sabit etkiler "
-        "modelindeki dönüşüm uygulanır; doğrusal karşılığı FE tahmincisidir. Bu iki görev, Şekil 3'teki havuzlanmış "
-        "ve ülke içi ilişkinin makine öğrenmesindeki karşılığıdır."))
+        "denize kıyısızlık ve dönem ile tahmin edilir. Doğrusal karşılaştırma modeli havuzlanmış EKK'dir. "
+        "<i>Ülke içi</i> görevinde büyüme ve zamanla değişen girdiler, test ülkeleri de dâhil olmak üzere her "
+        "ülkenin tüm dönemlerinden hesaplanan ortalamaya göre merkezlenir. Doğrusal karşılaştırma modeli, "
+        "ortalamadan arındırılmış veriye dönem kuklalarıyla uygulanan EKK'dir. Dengeli panelde FE eğimlerini verir."))
+    story.append(para(
+        "<b>Yorum kapsamı.</b> Yatırım ve nüfus artışı, hedef büyümenin ölçüldüğü döneme aittir. Katlar "
+        "ülkeleri ayırır ve aynı takvim dönemlerini kapsar. Skorlar gözlenmiş dönemlerde geriye dönük tahmin "
+        "başarısını ölçer."))
+    story.append(para("9.3. Test ülkelerinde tahmin başarısı", "h2"))
     rows = [["Model", "Düzey: RMSE", "Düzey: R²", "Ülke içi: RMSE", "Ülke içi: R²"]]
     for (ln, wn), label in [(("pooled_ols", "fe_ols"), "Doğrusal (Havuzlanmış EKK / FE)")] + \
             [((n, n), ml_names[n]) for n in ml_names]:
@@ -561,55 +553,44 @@ def content() -> list:
         rows.append([label, num(a["rmse"], 3), f"{num(a['r2'], 3)} ({num(a['r2_fold_sd'], 3)})",
                      num(b["rmse"], 3), f"{num(b['r2'], 3)} ({num(b['r2_fold_sd'], 3)})"])
     story.append(table(rows, [5.2, 2.6, 2.8, 2.6, 2.8], ["l", "c", "c", "c", "c"]))
-    story.append(para("<b>Tablo 7.</b> Görülmemiş ülkelerde tahmin başarısı. RMSE yüzde puan cinsindendir. "
-                      "Parantez içinde beş test grubundaki R² değerlerinin standart sapması.", "caption"))
+    story.append(para("<b>Tablo 7.</b> RMSE ve R², birleştirilen test tahminlerinden hesaplanır. RMSE yüzde puan "
+                      "cinsindendir. Parantezler beş test katının R² standart sapmasını gösterir.", "caption"))
     worse = [ml_names[n] for n in ml_names if lv["performance"][n]["r2"] < lv["performance"]["pooled_ols"]["r2"]]
     weaker = (f"; düzey görevinde ise {', '.join(worse)} havuzlanmış EKK'nin gerisinde kalır" if worse else
               "; düzey görevinde de üçü havuzlanmış EKK'den iyidir")
     story.append(para(
-        f"Ülke içi görevde en iyi sonucu {ml_names[best_within]} verir: test ülkelerinde R² "
-        f"{num(wi['performance'][best_within]['r2'], 3)}, FE tahmincisinde {num(wi['performance']['fe_ols']['r2'], 3)}. "
+        f"Ülke içi görevde en yüksek R², {ml_names[best_within]} için "
+        f"{num(wi['performance'][best_within]['r2'], 3)}. Ülke içi EKK modelinde R² {num(wi['performance']['fe_ols']['r2'], 3)}. "
         f"Düzey görevinde de en iyi model {ml_names[best_level]} olur "
         f"(R² {num(lv['performance'][best_level]['r2'], 3)}, havuzlanmış EKK {num(lv['performance']['pooled_ols']['r2'], 3)}). "
-        f"Ülke içi görevde üç algoritma da FE'yi geride bırakır{weaker}. Kazanç sınırlıdır: R² değerleri her durumda düşüktür ve "
-        "beş test grubu arasındaki dağılım kazancın büyüklüğüyle aynı mertebededir. Beş yıllık büyümenin büyük kısmı "
-        "bu değişkenlerle açıklanamayan şoklardan gelir; esnek bir model bu durumu değiştirmez."))
+        f"Ülke içi görevde üç algoritmanın birleşik R² skoru da doğrusal modelinkinden yüksek{weaker}. "
+        "Katlar arası standart sapma, gruplara göre performansın ne kadar değiştiğini betimler."))
     story.append(figure("09_ml_performance.png", 16,
-                        "<b>Şekil 8.</b> Görülmemiş ülkelerde R² (ülkeye göre gruplanmış beş katlı çapraz doğrulama). "
-                        "Hata çubukları beş test grubu arasındaki standart sapmadır."))
+                        "<b>Şekil 8.</b> Test ülkelerinin gözlenmiş dönemlerine ait birleşik R². "
+                        "Çubuklar beş test katı arasındaki standart sapmayı gösterir."))
+    story.append(para("9.4. Değişken önemi ve kısmi bağımlılık", "h2"))
     story.append(para(
         "<b>Hangi değişkenler önemli?</b> Permütasyon önemi, bir değişkenin değerleri test kümesinde rastgele "
         "karıştırıldığında tahmin hatasının ne kadar arttığını ölçer. Düzey görevinde değişkenlerin önemi birbirine "
-        "yakındır. Ülke içi görevde ise başlangıç geliri açık ara en önemli değişkendir: üç algoritmada da hatayı "
-        "diğer değişkenlerin birkaç katı artırır (Şekil 9). Bu, ekonometrik bulgunun doğrusal olmayan modellerde "
-        "de geçerli olduğunu gösterir: ülke etkileri ayıklandığında büyümeyi en iyi açıklayan şey, ülkenin kendi "
-        "denge düzeyine olan uzaklığıdır."))
+        "yakındır. Ülke içi görevde başlangıç gelirini karıştırmak üç algoritmada da RMSE'yi en fazla artırır "
+        "(Şekil 9). Bu ölçü, eğitilen modellerin bir girdiye ne kadar dayandığını gösterir."))
     story.append(figure("10_ml_importance.png", 16,
                         "<b>Şekil 9.</b> Permütasyon önemi: değişken karıştırıldığında test ülkelerindeki RMSE artışı "
                         "(beş test grubunun ortalaması)."))
     story.append(para(
-        "<b>Yakınsama makine öğrenmesinde de var mı?</b> Kısmi bağımlılık eğrisi, diğer değişkenler veri setindeki "
-        "değerlerinde tutulurken tek bir değişkenin değiştirilmesiyle ortalama tahminin nasıl değiştiğini gösterir "
-        "(Friedman, 2001). Şekil 10'da başlangıç gelirinin kısmi bağımlılık eğrileri doğrusal modelin eğimiyle "
-        "karşılaştırılmıştır. Düzey görevinde eğriler yataya yakındır; ortalama eğimleri "
-        f"{num(max(pd_level.values()))} ile {num(min(pd_level.values()))} arasındadır. Ülke içi görevde ise eğriler belirgin biçimde "
-        f"aşağı iner; ortalama eğimler {', '.join(num(v) for v in pd_slopes.values())} (sırasıyla Random Forest, "
-        f"XGBoost, LightGBM) ve FE katsayısı {num(fe_gdp['estimate'])} ile aynı büyüklüktedir. Bu eğimlerin ima ettiği "
-        f"yarılanma süreleri {', '.join(str(round(v)) for v in half.values())} yıldır. Eğriler ayrıca ilişkinin "
-        "doğrusal olmadığını gösterir: bir ülke kendi ortalama gelirinin altındayken yakınsama daha hızlıdır, "
-        "ortalamanın belirgin biçimde üzerine çıktığında eğri düzleşir."))
+        "<b>Kısmi bağımlılık.</b> Tam örneklemde eğitilen üç ağaç modeli için başlangıç geliri ortak bir ızgarada "
+        "değiştirilir. Her noktada diğer girdiler gözlenen değerlerinde tutulur ve tahminler tüm gözlemler "
+        "üzerinde ortalanır (Friedman, 2001). Eğrilere uydurulan doğruların eğimleri düzey görevinde "
+        f"{num(min(pd_level.values()))} ile {num(max(pd_level.values()))} arasında. Ülke içi görevde eğimler "
+        f"Random Forest için {num(pd_slopes['random_forest'])}, XGBoost için {num(pd_slopes['xgboost'])}, "
+        f"LightGBM için {num(pd_slopes['lightgbm'])}. FE katsayısı {num(fe_gdp['estimate'])}. Negatif yön, "
+        "koşullu yakınsamayla uyumlu bir model örüntüsüdür."))
     story.append(figure("11_ml_partial_dependence.png", 16,
                         "<b>Şekil 10.</b> Başlangıç gelirinin kısmi bağımlılık eğrileri (merkezlenmiş) ve doğrusal "
                         "modelin eğimi. Eğriler 5. ve 95. yüzdelikler arasında çizilmiştir."))
-    story.append(para(
-        "Sonuç olarak makine öğrenmesi algoritmaları ekonometrik bulguları tersine çevirmez, aksine destekler: "
-        "havuzlanmış veride zayıf olan yakınsama ilişkisi, ülke içi boyutta doğrusallık varsayılmadan da güçlü "
-        "biçimde ortaya çıkar. Buna karşılık bu modeller katsayı, standart hata ve hipotez testi üretmez; nedensel "
-        "yorum ve model seçimi için ekonometrik çerçeve gereklidir."))
 
     # 10 -----------------------------------------------------------------
-    story.append(para("10. Sınırlılıklar", "h1"))
-    story += bullets([
+    limitations = bullets([
         "<b>Dinamik yapı.</b> Başlangıç geliri gecikmeli bağımlı değişken gibi davrandığı için FE tahmini Nickell "
         f"yanlılığı taşıyabilir. T = {T} ile yanlılık azalır ama sıfırlanmaz.",
         "<b>Örneklem seçimi.</b> Dengeli panel için yalnızca 1973'ten beri verisi olan ülkeler alındı. Daha kısa "
@@ -617,38 +598,34 @@ def content() -> list:
         "<b>Ölçüm hatası ve veri revizyonları.</b> Başlangıç gelirindeki ölçüm hatası hem açıklayıcı değişkene hem "
         "büyüme hesabına girer. PWT sürümleri arasındaki revizyonlar da tahminleri etkileyebilir.",
         "<b>Nedensellik.</b> Katsayılar koşullu ilişkileri gösterir. Yatırım büyümeyi etkilediği gibi büyümeden de "
-        "etkilenir; nedensel bir yorum için araç değişken ya da GMM gibi yöntemler gerekir.",
-        "<b>Makine öğrenmesi modelleri.</b> Ülke içi görevde ülke ortalaması bütün dönemlerden hesaplanır; bu "
-        "nedenle makine öğrenmesi modelleri de FE ile aynı dinamik panel yanlılığını taşır. Kısmi bağımlılık "
-        "eğrileri ilişki gösterir, nedensellik göstermez; ilişkili değişkenler varken yorumları dikkat ister.",
+        "etkilenir. Nedensel bir yorum geçerli tanımlama varsayımları gerektirir.",
+        "<b>Makine öğrenmesi modelleri.</b> Ülke içi skorlar tam dönem ortalamalarına dayanır. Kısmi bağımlılık "
+        "eğrileri model tahminlerini betimler. İlişkili girdiler olduğunda bazı ızgara noktaları veride nadir "
+        "görülen değişken bileşimleri oluşturabilir.",
     ])
+    story.append(KeepTogether([para("10. Sınırlılıklar", "h1"), *limitations]))
 
     # 11 -----------------------------------------------------------------
     story.append(para("11. Sonuç", "h1"))
     story.append(para(
         f"Bu çalışmada {N} ülkenin 1973–2023 verisiyle beşeri sermayeyle genişletilmiş bir büyüme regresyonu panel "
-        "veri yöntemleriyle tahmin edildi. F, Breusch–Pagan, Hausman ve Mundlak testleri aynı sonuca işaret ediyor: "
-        "ülkeye özgü etkiler vardır ve açıklayıcı değişkenlerle ilişkilidir; dolayısıyla sabit etkiler modeli uygundur."))
+        "veri yöntemleriyle tahmin edildi. Kümelenmiş Mundlak testi, ülke etkilerinin açıklayıcı değişkenlerle "
+        "ilişkili olduğuna işaret ediyor. Ana sonuçlar sabit etkiler modeline dayanıyor."))
     story.append(para(
-        "Ülke etkileri kontrol edildiğinde güçlü bir koşullu yakınsama ortaya çıkıyor: ülkeler kendi denge "
-        f"düzeylerine olan uzaklıklarının yarısını yaklaşık {round(speed['fe']['half_life'])} yılda kapatıyor. Ülke "
-        f"etkileri yok sayıldığında bu süre {round(speed['pooled']['half_life'])} yıla çıkıyor. Yatırım oranı, aynı "
-        "ülke içinde de büyümeyle güçlü ve anlamlı biçimde ilişkili. 1991 verisiyle 2025 verisi aynı yönü gösteriyor; "
-        "ancak katsayıların büyüklüğü veri sürümüne ve panelin uzunluğuna duyarlı."))
+        f"Sabit etkiler modelinde başlangıç geliri katsayısı {num(fe_gdp['estimate'])}. Modelin ima ettiği yarılanma "
+        f"süresi yaklaşık {round(speed['fe']['half_life'])} yıl ve dinamik panel yanlılığına duyarlı. Yatırım oranı "
+        "ülke içinde büyümeyle pozitif ilişkili. Başlangıç geliri katsayısı PWT 5 karşılaştırmasında da negatif."))
     story.append(para(
-        "Random Forest, XGBoost ve LightGBM ile yapılan karşılaştırma bu sonucu doğrusallık varsayımı olmadan da "
-        "doğruluyor. Görülmemiş ülkelerde tahmin başarısı doğrusal modellere göre bir miktar artıyor ama düşük "
-        "kalıyor; ülke içi boyutta ise başlangıç geliri en önemli değişken oluyor ve kısmi bağımlılık eğimleri FE "
-        "katsayısıyla aynı büyüklükte çıkıyor."))
-    story.append(para(
-        "Kısacası, \"yoksul ülkeler arayı kapatıyor mu?\" sorusunun cevabı hangi yöntemin kullanıldığına bağlıdır. "
-        "Havuzlanmış veri zayıf ve oynak bir ilişki gösterirken, panel verinin ülke içi boyutu belirgin bir "
-        "yakınsamayı ortaya çıkarır. Bu fark, panel veri yöntemlerinin büyüme çalışmalarındaki önemini açıkça gösterir."))
+        f"Random Forest, XGBoost ve LightGBM karşılaştırmasında en yüksek ülke içi R², "
+        f"{ml_names[best_within]} için {num(wi['performance'][best_within]['r2'], 3)}. Aynı değerlendirmede ülke içi "
+        f"EKK'nin R² değeri {num(wi['performance']['fe_ols']['r2'], 3)}. Başlangıç geliri üç ağaç modelinde de bu "
+        "görevde en yüksek permütasyon önemine sahip. Negatif kısmi bağımlılık eğimleri, koşullu yakınsamayla "
+        "uyumlu betimleyici kanıt sağlıyor."))
     story.append(Spacer(1, 6))
     story.append(note_box(
-        "<b>Kod ve tekrar üretilebilirlik.</b> Tüm sonuçlar, grafikler, sunum ve bu rapor projedeki Python koduyla "
-        "üretilmiştir. <font face='Body-B'>python src/run_all.py</font> komutu veriyi hazırlar, modelleri tahmin "
-        "eder, grafikleri çizer ve raporu yeniden oluşturur."))
+        "<b>Kod ve yeniden üretim.</b> <font face='Body-B'>python src/run_all.py</font> komutu veriyi hazırlar, "
+        "modelleri tahmin eder, grafikleri ve raporu oluşturur. PowerPoint, bu çıktılardan "
+        "<font face='Body-B'>npm run slides</font> komutuyla üretilir."))
 
     # References ----------------------------------------------------------
     story.append(PageBreak())

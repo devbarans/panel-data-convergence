@@ -4,8 +4,8 @@ The econometric models answer "what is the conditional relationship?" under a li
 specification. The machine learning models ask two complementary questions on the same
 PWT 11.0 panel:
 
-  1. Can a flexible, non-linear model predict growth better than the linear model?
-  2. Without assuming linearity, does the data still show conditional convergence?
+  1. How do tree models and linear benchmarks compare on held-out countries?
+  2. Are the fitted relationships with initial income consistent with convergence?
 
 Two prediction tasks mirror the two sides of the panel:
 
@@ -17,15 +17,15 @@ Two prediction tasks mirror the two sides of the panel:
           dummies, which reproduces the fixed effects (FE) slope estimates exactly in a
           balanced panel.
 
-Validation respects the panel structure. Rows of the same country are never split between
-training and test data: countries are assigned to five folds (grouped cross-validation), so
-every score measures performance on countries the model has never seen. Hyperparameters
-are tuned inside each training fold with a second, inner grouped cross-validation, so the
-test countries play no role in model selection (nested cross-validation).
+Validation holds out whole countries in five outer folds. Hyperparameters are tuned inside
+each training fold with a second, grouped cross-validation. Both tasks use observed periods,
+including same-period investment and population growth. In the within task, predictors and
+the target are centered using each country's complete history, including held-out countries.
+This evaluates retrospective deviations in new countries, with no future-period holdout.
 
-Interpretation uses permutation importance (computed on the test folds) and partial
-dependence curves. The average slope of the partial dependence curve of initial income is
-the non-linear counterpart of the convergence coefficient beta_1.
+Interpretation uses permutation importance on the test folds and partial dependence curves
+from models fitted on the full sample. A line fitted to each curve summarizes its direction
+and scale over the evaluated grid.
 
 Input : data/processed/panel_pwt11.csv, outputs/results.json
 Output: outputs/tables/ml_*.csv and an "ml" block added to outputs/results.json
@@ -85,7 +85,7 @@ def load() -> pd.DataFrame:
 
 
 def task_data(df: pd.DataFrame, task: str) -> tuple[pd.DataFrame, pd.Series]:
-    """Features and target for a task. The within task demeans by country (FE transformation)."""
+    """Build the retrospective targets and features, using full country histories for within."""
     x = df[TASKS[task]].copy()
     y = df["growth"].copy()
     if task == "within":
@@ -185,9 +185,9 @@ def cross_validate(df: pd.DataFrame, task: str) -> dict:
 # Interpretation on the full sample
 # ----------------------------------------------------------------------------
 def curves(model, x: pd.DataFrame, feature: str) -> dict:
-    """Partial dependence on a grid between the 5th and 95th percentiles, plus its average slope."""
+    """Average predictions over the same observed rows for every estimator and grid value."""
     pd_result = partial_dependence(model, x, [feature], grid_resolution=30, percentiles=(0.05, 0.95),
-                                   kind="average")
+                                   kind="average", method="brute")
     grid, values = pd_result["grid_values"][0], pd_result["average"][0]
     return {"x": grid.astype(float).tolist(), "y": values.astype(float).tolist(),
             "slope": float(np.polyfit(grid, values, 1)[0])}
@@ -206,13 +206,6 @@ def full_sample(df: pd.DataFrame, task: str) -> dict:
     return out
 
 
-def convergence_speed(b: float) -> dict:
-    """Same mapping as models.convergence_speed: five-year coefficient -> annual speed and half-life."""
-    lam = -np.log(1 + b * 5 / 100) / 5
-    return {"lambda": float(lam), "half_life": float(np.log(2) / lam) if lam > 0 else None}
-
-
-# ----------------------------------------------------------------------------
 def main() -> None:
     start = time.time()
     df = load()
@@ -225,11 +218,9 @@ def main() -> None:
         print(f"\n=== task: {task} ===")
         cv = cross_validate(df, task)
         full = full_sample(df, task)
-        speeds = {name: convergence_speed(c["ln_gdp0"]["slope"]) for name, c in full["partial_dependence"].items()}
-        speeds[LINEAR[task]] = convergence_speed(full["linear_slopes"]["ln_gdp0"])
         result["tasks"][task] = {
             "performance": cv["performance"], "importance": cv["importance"], "importance_sd": cv["importance_sd"],
-            "chosen_parameters_by_fold": cv["chosen_parameters_by_fold"], **full, "implied_convergence": speeds,
+            "chosen_parameters_by_fold": cv["chosen_parameters_by_fold"], **full,
             "turkey_predictions": {n: [float(v) for v in p[turkey]] for n, p in cv["predictions"].items()},
         }
         for name, p in cv["performance"].items():

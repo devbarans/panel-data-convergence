@@ -74,7 +74,7 @@ def estimate(df: pd.DataFrame, time_varying: list[str], time_invariant: list[str
 # Diagnostic tests
 # ----------------------------------------------------------------------------
 def f_test(pooled, fe) -> dict:
-    """Classical F test. H0: all country effects are equal (poolability)."""
+    """Classical F test of pooled restrictions, keeping the time-invariant regressors."""
     df_den = int(fe.df_resid)
     df_num = int(pooled.df_resid) - df_den
     f = ((pooled.resid_ss - fe.resid_ss) / df_num) / (fe.resid_ss / df_den)
@@ -308,10 +308,10 @@ def main() -> None:
         "sample_mean_growth": float(df["growth"].mean()),
         "fixed_effect_rank": int((effects["country"] == "TUR").values.argmax() + 1),
     }
-    # For the opening slide: GDP per capita of Turkey and South Korea (thousand $, 2021 prices)
+    # Use expenditure-side GDP at chained PPPs for the opening comparison of income levels.
     raw = pd.read_csv(RAW / "pwt110.csv")
     raw = raw[raw["countrycode"].isin(["TUR", "KOR"]) & raw["year"].isin([1973, 2023])]
-    pwt11["intro"] = {f"{r.countrycode}_{r.year}": float(r.rgdpna / r.pop / 1000) for r in raw.itertuples()}
+    pwt11["intro"] = {f"{r.countrycode}_{r.year}": float(r.rgdpe / r.pop / 1000) for r in raw.itertuples()}
     results["pwt11"] = pwt11
     results["pwt5"], _, _ = analyse("pwt5")
 

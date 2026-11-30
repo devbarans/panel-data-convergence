@@ -204,7 +204,7 @@ function grayShade(growth) {
 function coverGrid(s, x0, y0) {
   const countries = [["TUR", "Türkiye"], ["USA", "ABD"], ["KOR", "Güney Kore"], ["CHN", "Çin"], ["IND", "Hindistan"], ["BRA", "Brezilya"], ["ARG", "Arjantin"], ["NGA", "Nijerya"]];
   const periods = [...new Set(PANEL.map((r) => r.period))].sort();
-  const cell = 0.4, gap = 0.06, labelW = 1.3;
+  const cell = 0.35, gap = 0.05, labelW = 1.23;
   periods.forEach((p, j) => {
     if (j % 3 === 0)
       text(s, `’${String(p).slice(2)}`, { x: x0 + labelW + j * (cell + gap) - 0.1, y: y0, w: cell + 0.2, h: 0.3, fontSize: 12, color: MID, align: "center" });
@@ -231,6 +231,13 @@ const TESTS = S.tests;
 const TUR = S.turkey;
 const OLS = "pooled", FE = "fe", RE = "re";
 const N = S.data.N, TT = S.data.T, OBS = S.data.observations;
+const MLT = S.ml.tasks;
+const ML_NAMES = { random_forest: "Random Forest", xgboost: "XGBoost", lightgbm: "LightGBM" };
+const ML_KEYS = Object.keys(ML_NAMES);
+const LINEAR = { level: "pooled_ols", within: "fe_ols" };
+const perf = (task, model) => MLT[task].performance[model];
+const bestModel = (task) => ML_KEYS.reduce((a, b) => (perf(task, b).r2 > perf(task, a).r2 ? b : a));
+const bestWithin = bestModel("within");
 
 // ================================================================= 1. COVER
 {
@@ -240,7 +247,8 @@ const N = S.data.N, TT = S.data.T, OBS = S.data.observations;
   text(s, label.toLocaleUpperCase("tr-TR"), { x: ML, y: 1.35, w: 7, h: 0.35, fontSize: 14, bold: true, color: MID, charSpacing: 4 });
   text(s, "Yoksul ülkeler\narayı kapatıyor mu?", { x: ML, y: 1.85, w: 7.0, h: 2.3, fontFace: HEAD, fontSize: 50, bold: true, color: INK, valign: "top" });
   text(s, `Panel veri ile ${N} ülkede ekonomik büyüme, 1973–2023`, { x: ML, y: 4.15, w: 6.6, h: 0.9, fontSize: 24, color: DARK });
-  text(s, "Veri: Penn World Table 11.0, Ekim 2025 (Feenstra vd., 2015)\nHavuzlanmış EKK · Sabit ve rassal etkiler · Hausman ve Mundlak\nRandom Forest · XGBoost · LightGBM", { x: ML, y: 5.0, w: 6.6, h: 0.9, fontSize: 14, color: MID });
+  text(s, "Penn World Table 11.0 · Panel ekonometri ve makine öğrenmesi", { x: ML, y: 5.02, w: 6.7, h: 0.29, fontSize: 14, color: MID });
+  text(s, Object.values(ML_NAMES).join("  ·  "), { x: ML, y: 5.38, w: 6.7, h: 0.4, fontSize: 17, bold: true, color: INK });
   if (COVER.authors.length) {
     s.addShape(pres.ShapeType.line, { x: ML, y: 5.95, w: 6.4, h: 0, line: { color: INK, width: 1.25 }, objectName: "Divider" });
     text(s, "HAZIRLAYANLAR", { x: ML, y: 6.07, w: 6.4, h: 0.28, fontSize: 11, bold: true, color: MID, charSpacing: 3 });
@@ -263,17 +271,18 @@ const N = S.data.N, TT = S.data.T, OBS = S.data.observations;
     ["Modeller ve testler", "Havuzlanmış EKK, sabit ve rassal etkiler; F, LM, Hausman, Mundlak (slayt 7–11)"],
     ["Uygulama", "PWT 11.0, tahminler ve model seçimi (slayt 12–18)"],
     ["Güncel tartışma", "Yakınsama literatürü, 1991 ve 2025 verisi, T'nin etkisi (slayt 19–21)"],
-    ["Makine öğrenmesi", "Random Forest, XGBoost ve LightGBM ile karşılaştırma (slayt 22–26)"],
-    ["Türkiye ve sonuç", "Türkiye, sınırlılıklar ve çıkarımlar (slayt 27–31)"],
+    ["Makine öğrenmesi · 22–26", `Random Forest, XGBoost, LightGBM\nÜlke içi R²: ${num(perf("within", LINEAR.within).r2, 3)} → ${num(perf("within", bestWithin).r2, 3)}`],
+    ["Türkiye ve sonuç", "Türkiye, sınırlılıklar ve çıkarımlar (slayt 27–29)"],
   ];
   const w = 5.95, h = 1.5, gap = 0.233;
   items.forEach((item, i) => {
     const x = ML + (i % 2) * (w + gap);
     const y = 1.75 + Math.floor(i / 2) * (h + 0.22);
-    card(s, x, y, w, h);
-    circle(s, x + 0.25, y + 0.38, 0.74, String(i + 1), { size: 24 });
-    text(s, item[0], { x: x + 1.2, y: y + 0.2, w: w - 1.4, h: 0.4, fontSize: 20, bold: true });
-    text(s, item[1], { x: x + 1.2, y: y + 0.65, w: w - 1.4, h: 0.75, fontSize: 15, color: DARK });
+    const featured = i === 4;
+    card(s, x, y, w, h, featured ? { fill: INK, line: INK } : {});
+    circle(s, x + 0.25, y + 0.38, 0.74, String(i + 1), { size: 24, fill: featured ? WHITE : INK, color: featured ? INK : WHITE });
+    text(s, item[0], { x: x + 1.2, y: y + 0.2, w: w - 1.4, h: 0.4, fontSize: 20, bold: true, color: featured ? WHITE : INK });
+    text(s, item[1], { x: x + 1.2, y: y + 0.65, w: w - 1.4, h: 0.75, fontSize: 15, color: featured ? WHITE : DARK });
   });
 }
 
@@ -281,16 +290,15 @@ const N = S.data.N, TT = S.data.T, OBS = S.data.observations;
 {
   const s = pres.addSlide({ masterName: "CONTENT", sectionTitle: "Giriş" });
   slideHeader(s,"Giriş");
-  title(s, "1973'te Türkiye, Kore'nin iki katı zengindi");
+  title(s, "Türkiye ve Güney Kore'nin gelir farkı");
   image(s, FIGURE("01_turkey_korea.png"), ML, 1.6, 7.9, 4.0, "Türkiye, Güney Kore ve Arjantin'de kişi başı gelir, 1960-2023");
-  text(s, "Kaynak: Penn World Table 11.0 (Feenstra vd., 2015). Kişi başı reel GSYH (rgdpna / nüfus), 2021 fiyatları, logaritmik eksen.", { x: ML, y: 5.7, w: 7.9, h: 0.4, fontSize: 11, color: MID });
+  text(s, "Kaynak: PWT 11.0. Kişi başı reel GSYH (rgdpe / nüfus), zincirlenmiş satın alma gücü paritesi, logaritmik eksen.", { x: ML, y: 5.7, w: 7.9, h: 0.4, fontSize: 11, color: MID });
   const g = S.intro;
   card(s, 8.75, 1.6, 3.983, 4.5);
   text(s, paragraphs([
-    `**1973:** Türkiye ${num(g.TUR_1973, 1)} bin $, Kore ${num(g.KOR_1973, 1)} bin $. Oran ${num(g.TUR_1973 / g.KOR_1973, 1)}.`,
-    `**2023:** Kore ${num(g.KOR_2023, 1)} bin $, Türkiye ${num(g.TUR_2023, 1)} bin $. Kore ${num(g.KOR_2023 / g.TUR_2023, 1)} kat önde.`,
-    "**Arjantin:** 1960'ta üçünün en zengini; bugün en geride.",
-    "Değerler PWT 11.0 verisinden hesaplanmıştır (Feenstra vd., 2015).",
+    `**1973:** Türkiye'de kişi başı gelir ${num(g.TUR_1973, 1)} bin $, Güney Kore'de ${num(g.KOR_1973, 1)} bin $.`,
+    `**2023:** Güney Kore'de ${num(g.KOR_2023, 1)} bin $, Türkiye'de ${num(g.TUR_2023, 1)} bin $.`,
+    `**Gelir oranı:** 1973'te Türkiye, Güney Kore'nin ${num(g.TUR_1973 / g.KOR_1973, 1)} katıydı. 2023'te Güney Kore, Türkiye'nin ${num(g.KOR_2023 / g.TUR_2023, 2)} katıydı.`,
   ], { fontSize: 17 }, { paraSpaceAfter: 16 }), { x: 9.0, y: 1.85, w: 3.5, h: 4.1 });
   card(s, ML, 6.15, CW, 0.75, { fill: INK, line: INK });
   text(s, "**Soru:** Ülkeler neden farklı hızlarda büyüyor ve yoksul ülkeler zenginlere yetişiyor mu?", { x: ML + 0.3, y: 6.15, w: CW - 0.6, h: 0.75, fontSize: 19, color: WHITE, valign: "middle" });
@@ -418,7 +426,7 @@ const N = S.data.N, TT = S.data.T, OBS = S.data.observations;
   slideHeader(s,"Kuram");
   title(s, "Model seçimi: hangi test neyi sınar?");
   const steps = [
-    ["1", "F testi", "Havuzlanmış EKK ↔ Sabit etkiler", "H₀: Tüm ülke etkileri eşit.", "H₀ reddedilirse ülke etkileri vardır; havuzlanmış EKK yetersizdir (Baltagi, 2021)."],
+    ["1", "F testi", "Havuzlanmış EKK ↔ Sabit etkiler", "H₀: Ek ülke etkilerine gerek yok.", "Klasik F testi, havuzlanmış EKK'nin ülke etkileri üzerine koyduğu kısıtları sınar (Baltagi, 2021)."],
     ["2", "Breusch–Pagan LM", "Havuzlanmış EKK ↔ Rassal etkiler", "H₀: Var(μᵢ) = 0.", "H₀ reddedilirse ülkeye özgü bir varyans bileşeni vardır (Breusch ve Pagan, 1980)."],
     ["3", "Hausman testi", "Sabit etkiler ↔ Rassal etkiler", "H₀: μᵢ açıklayıcılarla ilişkisiz (RE tutarlı ve verimli).", "H₀ reddedilirse sabit etkiler tercih edilir (Hausman, 1978)."],
   ];
@@ -451,7 +459,7 @@ const N = S.data.N, TT = S.data.T, OBS = S.data.observations;
     ["Pesaran CD (Pesaran, 2021)", "Ülkeler arasında hata korelasyonu yoktur.", "Yatay kesit bağımlılığı (ortak şoklar).", "Ortak şoklar için dönem etkileri; kalan bağımlılığı ayrıca incele."],
   ], { x: ML, y: 1.65, w: CW, colW: [2.4, 3.2, 3.5, 3.033], rowH: [0.6, 1.1, 1.1, 1.1], fontSize: 15, boldFirstColumn: true });
   card(s, ML, 5.85, CW, 1.0, { fill: INK, line: INK });
-  text(s, "Uygulamada tüm standart hatalar ülke düzeyinde kümelendi (Wooldridge, 2010). Dönem kuklaları 2008 krizi ve pandemi gibi ortak şokları yakalar.", { x: ML + 0.3, y: 5.85, w: CW - 0.6, h: 1.0, fontSize: 17, color: WHITE, valign: "middle" });
+  text(s, "Katsayı tablolarında ülke düzeyinde kümelenmiş standart hatalar kullanıldı. Dönem kuklaları ülkelerin paylaştığı ortalama dönem farklarını yakalar.", { x: ML + 0.3, y: 5.85, w: CW - 0.6, h: 1.0, fontSize: 17, color: WHITE, valign: "middle" });
 }
 
 // ================================================================= 11. DYNAMIC PANELS
@@ -603,13 +611,13 @@ const N = S.data.N, TT = S.data.T, OBS = S.data.observations;
   const F = TESTS.f_poolability, BP = TESTS.breusch_pagan_lm, H = TESTS.hausman, M = TESTS.mundlak;
   table(s, [
     ["Test", "Sıfır hipotezi", "İstatistik", "p-değeri", "Karar"],
-    ["F (Baltagi, 2021)", "Tüm ülke etkileri eşit", `F(${F.df[0]}; ${thousands(F.df[1])}) = ${num(F.statistic)}`, pValue(F.p), "H₀ reddedilir: ülke etkileri var."],
+    ["F (Baltagi, 2021)", "Kıyısızlık dışında ülke etkisi yok", `F(${F.df[0]}; ${thousands(F.df[1])}) = ${num(F.statistic)}`, pValue(F.p), "Klasik test H₀'ı reddeder."],
     ["Breusch–Pagan LM (Breusch ve Pagan, 1980)", "Var(μ_{i}) = 0", `χ²(${BP.df}) = ${num(BP.statistic)}`, pValue(BP.p), "H₀ reddedilir: RE, havuzlanmış EKK'den iyi."],
     ["Hausman (1978)", "Ülke etkileri açıklayıcılarla ilişkisiz", `χ²(${H.df}) = ${num(H.statistic)}`, pValue(H.p), "H₀ reddedilir: FE tercih edilir."],
     ["Mundlak (1978), kümelenmiş", "Ülke ortalamalarının katsayıları sıfır", `χ²(${M.df}) = ${num(M.statistic)}`, pValue(M.p), "H₀ reddedilir: Hausman ile aynı sonuç."],
   ], { x: ML, y: 1.65, w: CW, colW: [2.9, 2.6, 2.35, 1.2, 3.083], rowH: [0.55, 0.85, 0.85, 0.85, 0.85], fontSize: 15, boldFirstColumn: true, align: ["left", "left", "center", "center", "left"] });
   card(s, ML, 5.85, CW, 1.0, { fill: INK, line: INK });
-  text(s, "**Sonuç:** F → ülke etkileri var. Hausman ve Mundlak → bu etkiler açıklayıcılarla ilişkili. Yorumu sabit etkiler (FE) modeline dayandırıyoruz.", { x: ML + 0.3, y: 5.85, w: CW - 0.6, h: 1.0, fontSize: 17, color: WHITE, valign: "middle" });
+  text(s, "Kümelenmiş Mundlak testi, ülke etkileri ile açıklayıcılar arasındaki ilişkiye işaret ediyor. Ana yorum sabit etkiler modeline dayanıyor.", { x: ML + 0.3, y: 5.85, w: CW - 0.6, h: 1.0, fontSize: 17, color: WHITE, valign: "middle" });
 }
 
 // ================================================================= 18. ASSUMPTION TEST RESULTS
@@ -622,7 +630,7 @@ const N = S.data.N, TT = S.data.T, OBS = S.data.observations;
     ["Test", "İstatistik", "p-değeri", "Bulgu"],
     ["Wooldridge (2010): seri korelasyon", `F(${W.df[0]}; ${W.df[1]}) = ${num(W.statistic)}`, pValue(W.p), "Seri korelasyon yok hipotezi reddedilir."],
     ["Değiştirilmiş Wald (Greene, 2018): değişen varyans", `χ²(${MW.df}) = ${thousands(MW.statistic)}`, pValue(MW.p), "Eşit varyans hipotezi reddedilir."],
-    ["Pesaran CD (Pesaran, 2021): yatay kesit", `CD = ${num(P.statistic)}`, pValue(P.p), "Dönem etkilerinden sonra kalan bağımlılık anlamlı değil."],
+    ["Pesaran CD (Pesaran, 2021): yatay kesit", `CD = ${num(P.statistic)}`, pValue(P.p), "Bu uygulamada sıfır hipotezi reddedilemedi."],
   ], { x: ML, y: 1.65, w: CW, colW: [3.6, 2.6, 1.4, 4.533], rowH: [0.55, 0.75, 0.75, 0.75], fontSize: 15, boldFirstColumn: true, align: ["left", "center", "center", "left"] });
 
   const se = S.standard_error_comparison;
@@ -673,9 +681,9 @@ const N = S.data.N, TT = S.data.T, OBS = S.data.observations;
   ], { x: ML, y: 1.6, w: CW, colW: [2.9, 2.3, 2.3, 2.3, 2.333], rowH: [0.75, 0.55, 0.55, 0.55, 0.5, 0.5], fontSize: 15, boldFirstColumn: true, align: ["left", "center", "center", "center", "center"] });
   text(s, "PWT 5'te tasarruf oranı (Summers ve Heston, 1991), PWT 11'de yatırımın GSYH payı (Feenstra vd., 2015) kullanıldı. Yeni modelde ayrıca beşeri sermaye ve denize kıyısız göstergesi var; tablo yalnızca ortak değişkenleri gösterir. Kaynak: kendi hesaplamalarımız.", { x: ML, y: 5.08, w: CW, h: 0.52, fontSize: 11, color: MID });
   const cards = [
-    ["Değişmeyen", "İşaretler aynı: başlangıç geliri negatif, yatırım pozitif. Her iki veride de Hausman FE'yi seçiyor."],
-    ["Değişen", `FE yakınsama katsayısı eski veride ${num(coef(FE, "ln_gdp0", K).estimate)}, yeni veride ${num(coef(FE, "ln_gdp0").estimate)}. Nüfus artışının FE etkisi kayboldu.`],
-    ["Neden?", "Yeni dönem, yeni ülke kümesi, revize edilmiş veri ve daha uzun panel (T = 5 yerine 10). Son etkiyi bir sonraki slaytta ayırıyoruz."],
+    ["Benzerlik", "Başlangıç geliri katsayısı her iki panelde negatif. Yatırım ve tasarruf katsayıları pozitif."],
+    ["Katsayı farkı", `FE yakınsama katsayısı eski veride ${num(coef(FE, "ln_gdp0", K).estimate)}, yeni veride ${num(coef(FE, "ln_gdp0").estimate)}. Yeni panelde nüfus artışı katsayısı sıfıra yakın.`],
+    ["Karşılaştırma kapsamı", "Dönemler, ülke grupları, değişken tanımları ve panel uzunluğu birlikte değişiyor."],
   ];
   const w = 3.9, gap = (CW - 3 * w) / 2;
   cards.forEach(([name, description], i) => {
@@ -702,18 +710,10 @@ const N = S.data.N, TT = S.data.T, OBS = S.data.observations;
     "Ancak her adımda yeni yıllar da ekleniyor. Bu grafik yanlılığın kanıtı değil, işareti.",
   ], { fontSize: 16 }, { ...BULLET, paraSpaceAfter: 12 }), { x: 8.95, y: 1.8, w: 3.6, h: 5.0 });
   card(s, ML, 5.75, 7.9, 1.15, { fill: INK, line: INK });
-  text(s, "Uzun panel, kısa panele göre daha güvenilir bir sabit etkiler tahmini verir. Kesin çözüm için GMM tahmini gerekir (Arellano ve Bond, 1991; Blundell ve Bond, 1998).", { x: ML + 0.3, y: 5.75, w: 7.3, h: 1.15, fontSize: 16, color: WHITE, valign: "middle" });
+  text(s, "Panel uzarken kapsanan yıllar da değişiyor. Sabit etkilerin ima ettiği yarılanma süresi, dinamik panel yanlılığına duyarlı bir tahmindir.", { x: ML + 0.3, y: 5.75, w: 7.3, h: 1.15, fontSize: 16, color: WHITE, valign: "middle" });
 }
 
 // ================================================================= 22. MACHINE LEARNING: ALGORITHMS
-const MLT = S.ml.tasks;
-const ML_NAMES = { random_forest: "Random Forest", xgboost: "XGBoost", lightgbm: "LightGBM" };
-const ML_KEYS = Object.keys(ML_NAMES);
-const LINEAR = { level: "pooled_ols", within: "fe_ols" };
-const perf = (task, model) => MLT[task].performance[model];
-const bestModel = (task) => ML_KEYS.reduce((a, b) => (perf(task, b).r2 > perf(task, a).r2 ? b : a));
-const range = (values, d = 2) => `${num(Math.max(...values), d)} ile ${num(Math.min(...values), d)}`;
-
 // Small tree glyphs: parallel trees (bagging) or a chain of trees (boosting).
 function treeGlyph(s, x, y, kind) {
   const t = 0.42, h = 0.46;
@@ -733,13 +733,13 @@ function treeGlyph(s, x, y, kind) {
   pres.addSection({ title: "Makine öğrenmesi" });
   const s = pres.addSlide({ masterName: "CONTENT", sectionTitle: "Makine öğrenmesi" });
   slideHeader(s, "Makine öğrenmesi");
-  title(s, "Doğrusallığı kaldırırsak ne olur?");
+  title(s, "Üç ağaç tabanlı büyüme modeli");
   card(s, ML, 1.6, CW, 0.85, { fill: WHITE, line: INK });
-  text(s, "Şu ana kadarki modeller doğrusal: başlangıç gelirinin etkisi her gelir düzeyinde aynı. Ağaç tabanlı algoritmalar bu varsayımı kaldırır, eşik ve etkileşimleri veriden kendisi öğrenir.", { x: ML + 0.25, y: 1.6, w: CW - 0.5, h: 0.85, fontSize: 16, valign: "middle" });
+  text(s, "Random Forest, XGBoost ve LightGBM aynı panelde doğrusal modellerle karşılaştırıldı. Karar ağaçları başlangıç geliri ile diğer girdiler arasındaki eşikleri ve etkileşimleri modelleyebilir.", { x: ML + 0.25, y: 1.6, w: CW - 0.5, h: 0.85, fontSize: 16, valign: "middle" });
   const cards = [
-    ["Random Forest", "Bagging: paralel ağaçlar", "bagging", "Verinin rastgele alt örnekleri ve rastgele değişken alt kümeleriyle yüzlerce karar ağacı kurulur; tahmin, ağaçların ortalamasıdır. Ortalama almak tek ağacın oynaklığını azaltır (Breiman, 2001)."],
-    ["XGBoost", "Boosting: ardışık ağaçlar", "boost", "Ağaçlar sırayla kurulur; her yeni ağaç önceki ağaçların hatasını düzeltir (gradyan artırma; Friedman, 2001). Düzenlileştirme terimleri aşırı uyumu sınırlar (Chen ve Guestrin, 2016)."],
-    ["LightGBM", "Boosting: yaprak bazında büyüme", "leaf", "Gradyan artırmanın hızlı bir türü. Ağaç, hatayı en çok azaltan yapraktan büyütülür; değişkenler histogramlara ayrılarak hesap hızlanır (Ke vd., 2017)."],
+    ["Random Forest", "Bagging · paralel ağaçlar", "bagging", "Ağaçların tahminleri ortalanır. Bölünmede denenen değişken oranı ve yaprak başına en az gözlem sayısı doğrulamayla seçilir (Breiman, 2001)."],
+    ["XGBoost", "Gradyan artırma · ardışık ağaçlar", "boost", "Her ağaç önceki modelin hatasını azaltmaya çalışır. Ağaç sayısı, öğrenme hızı, derinlik ve yaprak ağırlığı ayarlanır (Chen ve Guestrin, 2016)."],
+    ["LightGBM", "Gradyan artırma · yaprak bazlı", "leaf", "Ağaç, kaybı en çok azaltan yapraktan büyür. Ağaç sayısı, öğrenme hızı ve yaprak sınırları doğrulamayla seçilir (Ke vd., 2017)."],
   ];
   const w = 3.9, gap = (CW - 3 * w) / 2;
   cards.forEach(([name, tag, kind, description], i) => {
@@ -751,7 +751,7 @@ function treeGlyph(s, x, y, kind) {
     text(s, description, { x: x + 0.25, y: y + 1.7, w: w - 0.5, h: 1.5, fontSize: 14, color: DARK });
   });
   card(s, ML, 6.05, CW, 0.8, { fill: INK, line: INK });
-  text(s, "**Amaç:** ekonometriyi değiştirmek değil, sınamak. Tahmin iyileşiyor mu, yakınsama hâlâ var mı? (Mullainathan ve Spiess, 2017; Athey ve Imbens, 2019)", { x: ML + 0.3, y: 6.05, w: CW - 0.6, h: 0.8, fontSize: 16, color: WHITE, valign: "middle" });
+  text(s, "İki soru inceleniyor. Esnek modeller tahmin hatasını azaltıyor mu? Başlangıç geliri ile büyüme arasındaki negatif ilişki bu modellerde de görülüyor mu?", { x: ML + 0.3, y: 6.05, w: CW - 0.6, h: 0.8, fontSize: 16, color: WHITE, valign: "middle" });
 }
 
 // ================================================================= 23. MACHINE LEARNING: VALIDATION DESIGN
@@ -775,8 +775,8 @@ function treeGlyph(s, x, y, kind) {
   }
   text(s, `Her grupta ${Math.floor(N / folds)}–${Math.ceil(N / folds)} ülke ve bu ülkelerin ${TT} dönemi var. Hiperparametreler yalnızca eğitim ülkelerinde, ${S.ml.inner_folds} katlı iç çapraz doğrulamayla seçildi (iç içe doğrulama; Varma ve Simon, 2006).`, { x: ML, y: 5.45, w: 6.6, h: 0.55, fontSize: 12, color: MID });
   const tasks = [
-    ["Düzey görevi", "Hedef: büyüme. Girdiler: başlangıç geliri, yatırım, nüfus artışı, beşeri sermaye, denize kıyısızlık ve dönem.", "Doğrusal karşılığı: Havuzlanmış EKK"],
-    ["Ülke içi görevi", "Hedef ve girdiler ülke ortalamasından sapma olarak yazılır (sabit etkiler dönüşümü). Kıyısızlık sabit olduğu için düşer.", "Doğrusal karşılığı: Sabit Etkiler"],
+    ["Düzey görevi", "Hedef büyüme oranıdır. Yatırım ve nüfus artışı, büyümenin ölçüldüğü döneme aittir.", "Doğrusal model · Havuzlanmış EKK"],
+    ["Ülke içi görevi", "Büyüme ve zamanla değişen girdiler, her ülkenin bütün dönemlerinden hesaplanan ortalamaya göre merkezlenir.", "Doğrusal model · Ülke içi EKK (FE)"],
   ];
   tasks.forEach(([name, description, benchmark], i) => {
     const x = 7.45, y = 1.6 + i * 2.17, w = ML + CW - 7.45;
@@ -786,22 +786,23 @@ function treeGlyph(s, x, y, kind) {
     text(s, benchmark, { x: x + 0.25, y: y + 1.55, w: w - 0.5, h: 0.35, fontSize: 14, bold: true });
   });
   card(s, ML, 6.05, CW, 0.8, { fill: INK, line: INK });
-  text(s, "Bir ülkenin bütün dönemleri ya eğitimde ya testte. Rastgele bölmede model test ülkesini diğer dönemlerinden ezberlerdi; burada her skor hiç görülmemiş ülkelere ait.", { x: ML + 0.3, y: 6.05, w: CW - 0.6, h: 0.8, fontSize: 16, color: WHITE, valign: "middle" });
+  text(s, "Test ülkelerinin tüm dönemleri eğitim dışında kalır. Değerlendirme, gözlenmiş dönemlerde geriye dönük tahmin başarısını ölçer.", { x: ML + 0.3, y: 6.05, w: CW - 0.6, h: 0.8, fontSize: 16, color: WHITE, valign: "middle" });
 }
 
 // ================================================================= 24. MACHINE LEARNING: PREDICTIVE PERFORMANCE
 {
   const s = pres.addSlide({ masterName: "CONTENT", sectionTitle: "Makine öğrenmesi" });
   slideHeader(s, "Makine öğrenmesi");
-  title(s, "Tahmin başarısı: görülmemiş ülkeler");
+  title(s, "Test ülkelerinde büyüme tahminleri");
   image(s, FIGURE("09_ml_performance.png"), ML, 1.6, CW, 3.55, "Doğrusal modeller ile Random Forest, XGBoost ve LightGBM'in test ülkelerindeki R² değerleri");
-  const bw = bestModel("within"), bl = bestModel("level");
-  const sds = ML_KEYS.flatMap((m) => [perf("within", m).r2_fold_sd, perf("level", m).r2_fold_sd]);
+  const bl = bestModel("level");
   const worse = ML_KEYS.filter((m) => perf("level", m).r2 < perf("level", LINEAR.level).r2).map((m) => ML_NAMES[m]);
+  const level = perf("level", bl);
+  const within = perf("within", bestWithin);
   const cards = [
-    ["En iyi model", `Ülke içinde ${ML_NAMES[bw]}: R² ${num(perf("within", bw).r2, 3)} (FE ${num(perf("within", LINEAR.within).r2, 3)}). Düzeyde ${ML_NAMES[bl]}: ${num(perf("level", bl).r2, 3)} (EKK ${num(perf("level", LINEAR.level).r2, 3)}).`],
-    ["Kazanç ne kadar?", `Ülke içinde üç algoritma da FE'den iyi${worse.length ? `; düzeyde ${worse.join(", ")} EKK'nin gerisinde` : ""}. Test grupları arası sapma ${num(Math.min(...sds), 2)}–${num(Math.max(...sds), 2)}: kazançla aynı mertebede.`],
-    ["Yorum", "R² her modelde düşük. Beş yıllık büyümenin çoğu bu değişkenlerle açıklanamayan şoklardan geliyor; esnek model de bunu değiştirmiyor."],
+    ["Düzey", `${ML_NAMES[bl]} R² ${num(level.r2, 3)} · EKK ${num(perf("level", LINEAR.level).r2, 3)}.${worse.length ? ` ${worse.join(", ")} düzeyde EKK'nin gerisinde.` : ""}`],
+    ["Ülke içi", `${ML_NAMES[bestWithin]} R² ${num(within.r2, 3)} · FE ${num(perf("within", LINEAR.within).r2, 3)}. RMSE ${num(perf("within", LINEAR.within).rmse, 3)} → ${num(within.rmse, 3)} yüzde puan.`],
+    ["Skorların yorumu", "Sütunlar birleşik test R² değerlerini, hata çubukları beş kat arasındaki standart sapmayı gösterir."],
   ];
   const w = 3.9, gap = (CW - 3 * w) / 2;
   cards.forEach(([name, description], i) => {
@@ -827,31 +828,30 @@ function treeGlyph(s, x, y, kind) {
     "**Permütasyon önemi:** bir değişken test ülkelerinde karıştırılınca hata (RMSE) ne kadar artıyor?",
     `**Düzey:** değişkenlerin önemi birbirine yakın (${num(Math.min(...levelAll))}–${num(Math.max(...levelAll))} puan).`,
     `**Ülke içi:** başlangıç geliri açık ara önde (${num(Math.min(...gdp))}–${num(Math.max(...gdp))} puan); en yakın rakibi en fazla ${num(second)}.`,
-    "**Nüfus artışı** ülke içinde neredeyse önemsiz: FE katsayısının sıfır çıkmasıyla uyumlu.",
+    "**Nüfus artışı:** üç ağaç modelinde de ülke içi RMSE'ye katkısı düşük.",
   ], { fontSize: 15 }, { ...BULLET, paraSpaceAfter: 10 }), { x: 9.2, y: 1.8, w: 3.35, h: 5.0 });
   card(s, ML, 5.6, 8.2, 1.3, { fill: INK, line: INK });
-  text(s, "Ülke etkileri ayıklandığında büyümeyi en iyi açıklayan şey ülkenin kendi denge düzeyine uzaklığı: koşullu yakınsama, doğrusallık varsayılmadan da ortaya çıkıyor.", { x: ML + 0.3, y: 5.6, w: 7.6, h: 1.3, fontSize: 16, color: WHITE, valign: "middle" });
+  text(s, "Test ülkelerinde başlangıç geliri karıştırıldığında ülke içi tahmin hatası üç modelde de en çok artıyor. Bu ölçü modellerin girdiye ne kadar dayandığını gösterir.", { x: ML + 0.3, y: 5.6, w: 7.6, h: 1.3, fontSize: 16, color: WHITE, valign: "middle" });
 }
 
 // ================================================================= 26. MACHINE LEARNING: PARTIAL DEPENDENCE
 {
   const s = pres.addSlide({ masterName: "CONTENT", sectionTitle: "Makine öğrenmesi" });
   slideHeader(s, "Makine öğrenmesi");
-  title(s, "Makine öğrenmesi de yakınsamayı buluyor");
+  title(s, "Başlangıç geliri ve kısmi bağımlılık");
   image(s, FIGURE("11_ml_partial_dependence.png"), ML, 1.6, 8.2, 3.85, "Başlangıç gelirinin kısmi bağımlılık eğrileri ve doğrusal modelin eğimi");
   const pdSlope = (task, m) => MLT[task].partial_dependence[m].ln_gdp0.slope;
-  const half = (m) => MLT.within.implied_convergence[m].half_life;
-  const rows = [["Ülke içi", "Eğim", "Yarılanma"], ["Sabit Etkiler", num(MLT.within.linear_slopes.ln_gdp0), `${Math.round(half("fe_ols"))} yıl`]];
-  ML_KEYS.forEach((m) => rows.push([ML_NAMES[m], num(pdSlope("within", m)), `${Math.round(half(m))} yıl`]));
+  const rows = [["Eğim", "Düzey", "Ülke içi"], ["Doğrusal model", num(MLT.level.linear_slopes.ln_gdp0), num(MLT.within.linear_slopes.ln_gdp0)]];
+  ML_KEYS.forEach((m) => rows.push([ML_NAMES[m], num(pdSlope("level", m)), num(pdSlope("within", m))]));
   table(s, rows, { x: 9.0, y: 1.6, w: 3.733, colW: [1.65, 0.95, 1.133], rowH: Array(5).fill(0.4), fontSize: 13, boldFirstColumn: true, align: ["left", "center", "center"], cellMargin: [0.02, 0.08, 0.02, 0.08] });
   card(s, 9.0, 3.75, 3.733, 3.15);
   text(s, paragraphs([
-    `**Düzey:** eğimler ${range(ML_KEYS.map((m) => pdSlope("level", m)))} arasında; eğri yataya yakın.`,
-    "**Ülke içi:** eğimler FE katsayısıyla aynı büyüklükte.",
-    "**Doğrusal değil:** ülke kendi ortalamasının altındayken yakınsama hızlı, üstüne çıkınca eğri düzleşiyor.",
+    "**Düzey:** ağaç eğrilerinin eğimi hafif negatif.",
+    "**Ülke içi:** üç eğri de daha belirgin biçimde aşağı yönlü.",
+    "**Yorum:** örüntü koşullu yakınsamayla uyumlu. Eğimler model tahminlerini özetliyor.",
   ], { fontSize: 14 }, { ...BULLET, paraSpaceAfter: 8 }), { x: 9.2, y: 3.9, w: 3.35, h: 2.9 });
   card(s, ML, 5.6, 8.2, 1.3, { fill: INK, line: INK });
-  text(s, "Kısmi bağımlılık: diğer değişkenler sabitken başlangıç geliri değişince ortalama tahmin (Friedman, 2001). Makine öğrenmesi bulguyu doğruluyor, ama katsayı, standart hata ve test üretmiyor.", { x: ML + 0.3, y: 5.6, w: 7.6, h: 1.3, fontSize: 15, color: WHITE, valign: "middle" });
+  text(s, "Üç ağaç modelinde de başlangıç geliri aynı ızgarada değiştirilip tahminler tüm örneklem üzerinde ortalandı. Tablodaki ağaç eğimleri bu eğrilere uydurulan doğrulardan geliyor.", { x: ML + 0.3, y: 5.6, w: 7.6, h: 1.3, fontSize: 15, color: WHITE, valign: "middle" });
 }
 
 // ================================================================= 27. TURKEY
@@ -871,7 +871,7 @@ function treeGlyph(s, x, y, kind) {
     `1973–2023 ortalama büyüme: Türkiye %${num(TUR.mean_growth)}, ${N} ülke %${num(TUR.sample_mean_growth)}.`,
     `Ülke sabit etkisinde Türkiye ${N} ülke içinde ${TUR.fixed_effect_rank}. sırada.`,
     `Kriz dönemlerinde büyüme modelin altında kalıyor: 1978–83 (${signed(p78.residual, 1)}) ve 1998–03 (${signed(p98.residual, 1)}).`,
-    `2018–23'te büyüme modelin ${num(p18.residual, 1)} puan üzerinde. Yatırımın düşmesi ve pandemi, modelde daha düşük büyüme öngörüyor.`,
+    `2018–23'te gerçekleşen büyüme, modelin uyum değerinden ${num(p18.residual, 1)} puan yüksek.`,
   ], { fontSize: 15 }, { ...BULLET, paraSpaceAfter: 11 }), { x: 9.05, y: 1.8, w: 3.5, h: 5.0 });
 }
 
@@ -881,10 +881,10 @@ function treeGlyph(s, x, y, kind) {
   slideHeader(s,"Sonuç");
   title(s, "Sınırlılıklar ve dikkat noktaları");
   const boxes = [
-    ["Dinamik yapı", `Başlangıç geliri gecikmeli bağımlı değişken gibi davranır. T = ${TT} ile Nickell yanlılığı azalır ama sıfırlanmaz (Nickell, 1981). Ülke içi makine öğrenmesi görevi de aynı dönüşümü kullandığı için bundan etkilenir.`],
+    ["Dinamik yapı", `Başlangıç geliri, gelir düzeyi denkleminin gecikmeli bağımlı değişkenidir. T = ${TT} dönemli panelde FE tahmini Nickell yanlılığına duyarlıdır (Nickell, 1981).`],
     ["Örneklem", `Dengeli panel için 1973'ten beri verisi olan ${N} ülke alındı. Eski Sovyet ülkeleri gibi 1990 sonrası verisi başlayanlar dışarıda.`],
     ["Ölçüm hatası", "Başlangıç gelirindeki ölçüm hatası hem açıklayıcıya hem büyüme hesabına girer. PWT sürümleri arasında da revizyonlar var."],
-    ["Nedensellik", "Katsayılar da makine öğrenmesi tahminleri de koşullu ilişki gösterir. Yatırım büyümeyi etkilediği kadar büyümeden de etkilenir: ters nedensellik (Wooldridge, 2010)."],
+    ["Tahmin kapsamı", "Makine öğrenmesi skorları gözlenmiş dönemlere ait. Yatırım ile büyüme aynı dönemde ölçülüyor. Katsayılar ve kısmi bağımlılık eğimleri koşullu ilişkileri betimliyor."],
   ];
   const w = 5.95, h = 2.5, gap = 0.233;
   boxes.forEach(([name, description], i) => {
@@ -903,18 +903,19 @@ function treeGlyph(s, x, y, kind) {
   title(s, "Sonuç ve çıkarımlar");
   const speed = S.convergence_speed;
   const points = [
-    "Panel veri, ülkeler arası ve zaman içi değişimi birlikte kullanır; gözlenemeyen ülke farklarını kontrol eder (Baltagi, 2021).",
-    "F, Hausman ve Mundlak testleri aynı yönü gösteriyor: ülke etkileri var ve açıklayıcılarla ilişkili. Sabit etkiler modeli uygun (Hausman, 1978; Mundlak, 1978).",
-    `Ülkeler kendi denge düzeylerine yaklaşıyor: FE ile yarılanma süresi ${Math.round(speed.fe.half_life)} yıl. Ülke etkisi yok sayılınca ${Math.round(speed.pooled.half_life)} yıl çıkıyor. Islam (1995) ile uyumlu.`,
-    `Yatırım oranı ülke içinde de büyümeyle güçlü biçimde ilişkili. 10 puanlık fark yaklaşık ${num(10 * coef(FE, "investment").estimate, 1)} puan büyüme farkı demek (Mankiw, Romer ve Weil, 1992).`,
-    "1991 verisiyle 2025 verisi aynı yönü gösteriyor; ancak katsayılar veri sürümüne ve T'ye duyarlı (Summers ve Heston, 1991; Feenstra vd., 2015).",
-    `Random Forest, XGBoost ve LightGBM tahmini sınırlı iyileştiriyor (ülke içi R² ${num(S.ml.tasks.within.performance.fe_ols.r2, 2)} → en çok ${num(Math.max(...["random_forest", "xgboost", "lightgbm"].map((m) => S.ml.tasks.within.performance[m].r2)), 2)}) ama aynı yakınsamayı doğrusallık varsaymadan buluyor (Breiman, 2001; Chen ve Guestrin, 2016; Ke vd., 2017).`,
+    `**Tahmin karşılaştırması.** ${ML_NAMES[bestWithin]} en yüksek ülke içi R² değerini verdi: ${num(perf("within", bestWithin).r2, 3)}. Doğrusal karşılaştırma modelinde R² ${num(perf("within", LINEAR.within).r2, 3)}.`,
+    "**Ağaç modelleri.** Random Forest, XGBoost ve LightGBM'de ülke içi başlangıç geliri eğrileri aşağı yönlü. Örüntü koşullu yakınsamayla uyumlu.",
+    "**Model seçimi.** Kümelenmiş Mundlak testi, ülkeye özgü etkilerin açıklayıcılarla ilişkili olduğuna işaret ediyor.",
+    `**Yakınsama.** Sabit etkiler modelinin ima ettiği yarılanma süresi yaklaşık ${Math.round(speed.fe.half_life)} yıl. Tahmin dinamik panel yanlılığına duyarlı.`,
+    `**Yatırım.** Ülke içinde yatırım oranı 10 puan yüksekken yıllık büyüme, diğer değişkenler sabitken yaklaşık ${num(10 * coef(FE, "investment").estimate, 1)} puan yüksek.`,
+    "**Kapsam.** Tahmin karşılaştırması, eğitimde kullanılmayan ülkelerin gözlenmiş dönemlerine ait geriye dönük performansı ölçüyor.",
   ];
   points.forEach((point, i) => {
     const y = 1.6 + i * 0.88;
-    card(s, ML, y, CW, 0.78);
-    circle(s, ML + 0.2, y + 0.12, 0.54, String(i + 1), { size: 19 });
-    text(s, runs(point, { fontFace: BODY, fontSize: 15.5, color: INK }), { x: ML + 0.95, y, w: CW - 1.15, h: 0.78, valign: "middle" });
+    const featured = i < 2;
+    card(s, ML, y, CW, 0.78, featured ? { fill: INK, line: INK } : {});
+    circle(s, ML + 0.2, y + 0.12, 0.54, String(i + 1), { size: 19, fill: featured ? WHITE : INK, color: featured ? INK : WHITE });
+    text(s, runs(point, { fontFace: BODY, fontSize: 16, color: featured ? WHITE : INK }), { x: ML + 0.95, y, w: CW - 1.15, h: 0.78, valign: "middle" });
   });
 }
 
@@ -975,7 +976,7 @@ function treeGlyph(s, x, y, kind) {
   text(s, "Sorular ve tartışma", { x: ML, y: 3.9, w: 6.6, h: 0.8, fontSize: 28, color: DARK });
   text(s, "Kod ve veri", { x: ML, y: 5.0, w: 6.6, h: 0.35, fontSize: 15, bold: true, color: MID });
   repoLink(s, { prefix: "", x: ML, y: 5.35, w: 6.6, h: 0.45, fontSize: 18, bold: true, color: INK, align: "left" });
-  text(s, "python src/run_all.py ile tüm sonuçlar yeniden üretilir.", { x: ML, y: 5.85, w: 6.6, h: 0.35, fontSize: 14, color: MID });
+  text(s, "Analiz ve rapor · python src/run_all.py\nPowerPoint · npm run slides", { x: ML, y: 5.85, w: 6.6, h: 0.65, fontSize: 14, color: MID });
   coverGrid(s, 7.5, 0.9);
 }
 

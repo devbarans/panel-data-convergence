@@ -68,7 +68,7 @@ def label_box(ax, x, y, text, **kw):
 def turkey_korea() -> None:
     """Opening figure: Turkey, South Korea and Argentina from 1960 to 2023."""
     raw = pd.read_csv(RAW / "pwt110.csv")
-    raw["per_capita"] = raw["rgdpna"] / raw["pop"] / 1000
+    raw["per_capita"] = raw["rgdpe"] / raw["pop"] / 1000
     series = {
         "KOR": ("Güney Kore", dict(color=BLACK, lw=2.6, ls="-")),
         "TUR": ("Türkiye", dict(color=BLACK, lw=3.6, ls="-", marker="o", markevery=10, ms=8)),
@@ -87,7 +87,7 @@ def turkey_korea() -> None:
     ax.yaxis.set_minor_formatter(plt.NullFormatter())
     ax.set_xlim(1960, 2036)
     ax.set_xticks(range(1960, 2030, 10))
-    ax.set_ylabel("Kişi başı GSYH (bin $, 2021 fiyatları, log)")
+    ax.set_ylabel("Kişi başı reel GSYH (bin 2021 $, SGP, log)")
     ax.set_title("Kişi başı gelir, 1960–2023")
     fig.tight_layout()
     save(fig, "01_turkey_korea.png")
@@ -257,7 +257,7 @@ def fixed_effect_distribution() -> None:
 # Machine learning figures
 # ----------------------------------------------------------------------------
 ML_TASKS = {"level": "Düzey: büyümenin kendisi", "within": "Ülke içi: ülke ortalamasından sapmalar"}
-ML_LINEAR = {"level": ("pooled_ols", "Havuzlanmış EKK"), "within": ("fe_ols", "Sabit Etkiler")}
+ML_LINEAR = {"level": ("pooled_ols", "Havuzlanmış EKK"), "within": ("fe_ols", "Ülke içi EKK (FE)")}
 ML_MODELS = {"random_forest": "Random Forest", "xgboost": "XGBoost", "lightgbm": "LightGBM"}
 ML_BAR_STYLE = {
     "linear": dict(color="white", edgecolor=BLACK, hatch="///", lw=1.4),
@@ -275,7 +275,7 @@ FEATURE_LABELS = {"ln_gdp0": "ln(Başlangıç GSYH)", "investment": "Yatırım o
 
 
 def ml_performance() -> None:
-    """Out-of-sample R2 under country-grouped cross-validation."""
+    """Pooled held-out R2 with the descriptive standard deviation across folds."""
     ml = RESULT["pwt11"]["ml"]["tasks"]
     fig, axes = plt.subplots(1, 2, figsize=(13, 4.8), sharex=True)
     for ax, (task, title) in zip(axes, ML_TASKS.items()):
@@ -285,7 +285,12 @@ def ml_performance() -> None:
             p = ml[task]["performance"][name]
             y = len(names) - 1 - i
             ax.barh(y, p["r2"], height=0.62, **ML_BAR_STYLE[style])
-            ax.errorbar(p["r2"], y, xerr=p["r2_fold_sd"], color=BLACK, capsize=4, lw=1.4)
+            endpoint = p["r2"]
+            spread = p["r2_fold_sd"]
+            ax.errorbar(endpoint, y, xerr=spread, color=BLACK, capsize=4, lw=1.5, zorder=3)
+            if style == "random_forest":
+                ax.plot([endpoint - spread, endpoint], [y, y], color="white", lw=1.5, zorder=4)
+                ax.plot(endpoint - spread, y, marker="|", color="white", ms=8, mew=1.5, zorder=4)
             ax.text(p["r2"] + p["r2_fold_sd"] + 0.008, y, fmt(p["r2"], 3), va="center", fontsize=13,
                     fontweight="bold")
         ax.set_yticks(range(len(names)), [label for _, label, _ in reversed(names)])
@@ -295,7 +300,7 @@ def ml_performance() -> None:
         ax.grid(axis="y", visible=False)
         ax.set_xlabel("Test ülkelerinde R²")
         ax.xaxis.set_major_formatter(TICK_FORMAT)
-    fig.suptitle("Görülmemiş ülkelerde tahmin başarısı (ülkeye göre gruplanmış 5 katlı çapraz doğrulama)",
+    fig.suptitle("Gözlenmiş dönemlerde tahmin başarısı · Birleşik R² ve katlar arası std. sapma",
                  fontsize=15, fontweight="bold", x=0.01, ha="left")
     fig.tight_layout()
     save(fig, "09_ml_performance.png")
@@ -345,13 +350,13 @@ def ml_partial_dependence() -> None:
         ax.plot(x, b * (x - x.mean()), color=BLACK, lw=1.6, ls=":", label=f"{linear_label} (β₁ = {fmt(b)})")
         ax.set_title(title, fontsize=15)
         ax.set_xlabel(xlabels[task])
-        ax.set_ylabel("Tahmin edilen büyüme (merkezlenmiş)")
+        ax.set_ylabel("Merkezlenmiş ortalama tahmin (yüzde puan)")
         ax.legend(loc="lower left", fontsize=12)
         comma_ticks(ax)
     lim = max(abs(v) for a in axes for v in a.get_ylim())
     for a in axes:
         a.set_ylim(-lim, lim)
-    fig.suptitle("Kısmi bağımlılık: başlangıç geliri arttıkça modeller ne kadar yavaş büyüme bekliyor?",
+    fig.suptitle("Başlangıç geliri ile büyüme tahminleri arasındaki ilişki",
                  fontsize=15, fontweight="bold", x=0.01, ha="left")
     fig.tight_layout()
     save(fig, "11_ml_partial_dependence.png")

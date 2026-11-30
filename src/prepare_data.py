@@ -12,8 +12,8 @@ Two panels are built:
    Span   : 1960-1985, 5 periods
    Output : data/processed/panel_pwt5.csv
 
-Variables are defined the same way in both panels, so results from data
-published in 1991 can be compared with data published in 2025.
+Both panels use the same five-year transformations for growth and population.
+PWT 5 supplies a saving rate where PWT 11.0 supplies an investment share.
 """
 from pathlib import Path
 
