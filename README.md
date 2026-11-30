@@ -334,6 +334,7 @@ ml_models.py ────► outputs/tables/ml_*.csv
       │
       ├──► figures.py ──────────────► outputs/figures/*.png
       ├──► build_report.py ─────────► report/panel_data_report.pdf
+      ├──► build_poster.py ─────────► poster/panel_data_poster.pdf
       └──► slides/build_slides.js ──► slides/panel_data_slides.pptx
 ```
 
@@ -349,6 +350,7 @@ ml_models.py ────► outputs/tables/ml_*.csv
 | `src/ml_models.py` | Random Forest, XGBoost ve LightGBM modellerini eğitir. İç içe doğrulama, doğrusal karşılaştırmalar, permütasyon önemi ve kısmi bağımlılık hesapları burada yapılır. |
 | `src/figures.py` | Rapor ve sunumdaki on bir grafiği çizer. Ondalık ayırıcı virgül, eksi işareti tipografik eksidir. |
 | `src/build_report.py` | Analiz sonuçlarını ve grafikleri kullanarak yazılı raporu `reportlab` ile PDF olarak üretir. |
+| `src/build_poster.py` | A0 boyutunda (84,1 × 118,9 cm) akademik posteri `reportlab` ile PDF olarak üretir. Sayılar sonuç dosyasından, grafikler `outputs/figures/` klasöründen gelir; bir sütun taşarsa üretim hata verir. |
 | `src/authors.py` | Kapaktaki ad, öğrenci numarası ve ders bilgisini depoya girmeyen yerel bir ayar dosyasından okur. |
 | `src/run_all.py` | Python adımlarını sırayla çalıştırır, bir adım hata verirse durur. |
 | `slides/build_slides.js` | Sonuç dosyasından, panelden ve grafiklerden PptxGenJS ile düzenlenebilir PowerPoint sunumu üretir. |
@@ -366,6 +368,7 @@ Aşağıdakiler kod çalıştırıldığında oluşur ve depoya eklenmez:
 - `outputs/figures/`: grafikler (PNG)
 - `outputs/results.json`: ekonometrik sonuçlar, test skorları, kat bazında seçilen hiperparametreler ve kısmi bağımlılık eğimleri
 - `report/panel_data_report.pdf`: yazılı rapor
+- `poster/panel_data_poster.pdf`: A0 poster
 - `slides/panel_data_slides.pptx`: sunum
 
 ---
@@ -381,7 +384,7 @@ pip install -r requirements.txt
 python src/run_all.py
 ```
 
-`python src/run_all.py` hazırlanan paneli, tabloları, grafikleri ve `report/panel_data_report.pdf` dosyasını üretir. Çalışma süresi donanıma ve hiperparametre aramasına bağlıdır. macOS'ta XGBoost veya LightGBM yüklenirken OpenMP hatası alınırsa `brew install libomp` komutuyla gerekli kütüphane kurulabilir.
+`python src/run_all.py` hazırlanan paneli, tabloları, grafikleri ve `report/panel_data_report.pdf` ile `poster/panel_data_poster.pdf` dosyalarını üretir. Çalışma süresi donanıma ve hiperparametre aramasına bağlıdır. macOS'ta XGBoost veya LightGBM yüklenirken OpenMP hatası alınırsa `brew install libomp` komutuyla gerekli kütüphane kurulabilir.
 
 PowerPoint'i üretmek için analizin ardından şu komutları çalıştırın.
 
@@ -404,7 +407,7 @@ Dosya yoksa rapor ve sunum yine üretilir, kapaktaki bu alanlar boş kalır.
 
 ### Görsel tasarım
 
-Rapor, sunum ve grafikler açık temada ve yalnızca gri tonlarıyla hazırlanmıştır, siyah-beyaz fotokopide de okunur. Seriler renkle değil çizgi tipi, işaretçi biçimi, tarama deseni ve doğrudan etiketle ayrılır.
+Rapor, sunum, poster ve grafikler açık temada ve yalnızca gri tonlarıyla hazırlanmıştır, siyah-beyaz fotokopide de okunur. Seriler renkle değil çizgi tipi, işaretçi biçimi, tarama deseni ve doğrudan etiketle ayrılır.
 
 ---
 
