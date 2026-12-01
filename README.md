@@ -543,7 +543,15 @@ macOS'ta XGBoost veya LightGBM yüklenirken OpenMP hatası alınırsa Homebrew i
 
 ### Yeniden üretilebilirlik
 
-Katlar, ağaç modelleri, permütasyonlar ve bootstrap çekilişleri sabit tohumla (`SEED = 42`) çalışır. Üç ağaç modeli de tek iş parçacığıyla (`n_jobs=1`), LightGBM ayrıca `deterministic=True` ile eğitilir; paralellik yalnızca hiperparametre araması ve permütasyon önemi düzeyindedir. Depodan yeni klonlanan bir kopyada yapılan çalıştırma, yukarıdaki paket sürümleriyle bütün tabloları, `results.json` dosyasını ve grafikleri bayt düzeyinde aynı üretir. Farklı scikit-learn, XGBoost veya LightGBM sürümlerinde seçilen hiperparametreler ve makine öğrenmesi skorları küçük ölçüde değişebilir; ekonometrik sonuçlar etkilenmez.
+Katlar, ağaç modelleri, permütasyonlar ve bootstrap çekilişleri sabit tohumla (`SEED = 42`) çalışır. Üç ağaç modeli de tek iş parçacığıyla (`n_jobs=1`), LightGBM ayrıca `deterministic=True` ile eğitilir; paralellik yalnızca hiperparametre araması ve permütasyon önemi düzeyindedir. README'deki sonuçlar macOS (Apple Silicon, arm64) üzerinde üretilmiştir. Aynı platformda, depodan yeni klonlanan bir kopya yukarıdaki paket sürümleriyle bütün tabloları, `results.json` dosyasını ve grafikleri bayt düzeyinde aynı üretir.
+
+Google Colab gibi x86-64 Linux ortamlarında çalıştırma da denenmiştir:
+
+- Ekonometrik katsayılar, testler ve bu sonuçlara ait grafikler aynıdır; dosyalar yalnızca kayan nokta hesabının son basamaklarında ayrışır.
+- Random Forest ve LightGBM skorları aynıdır.
+- XGBoost'un histogram tabanlı ağaç kurulumu işlemci mimarisine duyarlıdır. Sürüm ve tohum aynı olsa da skorları üçüncü basamakta değişebilir (Colab'de ülke içi R² 0,192, düzey R² 0,104). Holm düzeltmesi altı karşılaştırmayı birlikte ele aldığı için diğer modellerin düzeltilmiş p değerleri de buna bağlı olarak değişebilir.
+
+Farklı scikit-learn, XGBoost veya LightGBM sürümlerinde de seçilen hiperparametreler ve makine öğrenmesi skorları küçük ölçüde değişebilir. Colab'in ücretsiz çalışma ortamında tam akış yaklaşık 10 dakika sürer.
 
 ### PowerPoint üretimi
 
