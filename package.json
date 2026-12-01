@@ -3,6 +3,7 @@
   "version": "1.0.0",
   "description": "Builds the presentation deck for the panel data analysis of growth and convergence",
   "private": true,
+  "license": "MIT",
   "scripts": {
     "slides": "node slides/build_slides.js"
   },

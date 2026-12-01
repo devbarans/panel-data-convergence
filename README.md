@@ -1,12 +1,26 @@
 # Yoksul Ülkeler Arayı Kapatıyor mu? Panel Veriyle Büyüme ve Yakınsama, 1973–2023
 
+![Python](https://img.shields.io/badge/python-3.10%2B-3A607B)
+![Ekonometri](https://img.shields.io/badge/ekonometri-EKK%20%C2%B7%20FE%20%C2%B7%20RE-476D65)
+![Makine öğrenmesi](https://img.shields.io/badge/makine%20%C3%B6%C4%9Frenmesi-RF%20%C2%B7%20XGBoost%20%C2%B7%20LightGBM-3A607B)
+![Veri](https://img.shields.io/badge/veri-PWT%2011.0-6A655F)
+[![Lisans: MIT](https://img.shields.io/badge/lisans-MIT-414A4B)](LICENSE)
+
 129 ülkenin 1973–2023 verisiyle, başlangıç geliri ile sonraki beş yıllık büyüme arasındaki ilişkiyi inceleyen bir panel veri analizi.
 
 **Random Forest, XGBoost ve LightGBM**, Penn World Table 11.0 panelinde doğrusal modellerle karşılaştırılır. Ülke bazında ayrılan test verisinde Random Forest, ülke içi büyüme sapmalarını tahmin ederken **0,214 R²** elde eder. Aynı değerlendirmede doğrusal modelin R² değeri **0,158**'dir. Skorlar gözlenmiş dönemlere ait geriye dönük performansı ölçer.
 
 Ekonometrik analiz havuzlanmış en küçük kareler (EKK), sabit etkiler (FE) ve rassal etkiler (RE) modellerini kapsar. Penn World Table 5 (1960–1985) tarihsel karşılaştırma sağlar.
 
-[Makine öğrenmesi sonuçları](#5-makine-öğrenmesi-ile-karşılaştırma) · [Kurulum ve çalıştırma](#8-kurulum-ve-çalıştırma)
+[Makine öğrenmesi sonuçları](#5-makine-öğrenmesi-ile-karşılaştırma) · [Makine öğrenmesi kodu](#makine-öğrenmesi-kodu) · [Kurulum ve çalıştırma](#8-kurulum-ve-çalıştırma)
+
+```bash
+git clone https://github.com/devbarans/panel-data-convergence.git && cd panel-data-convergence
+python3 -m venv .venv && ./.venv/bin/python -m pip install -r requirements.txt
+./.venv/bin/python src/run_all.py
+```
+
+Windows komutları ve isteğe bağlı adımlar [8. bölümde](#8-kurulum-ve-çalıştırma).
 
 ![Türkiye, Güney Kore ve Arjantin'de kişi başı gelir](docs/figures/01_turkey_korea.png)
 
@@ -41,6 +55,7 @@ Sabit etkiler modelinde, aynı ülke daha düşük başlangıç geliriyle girdi�
 7. [Kod mimarisi](#7-kod-mimarisi)
 8. [Kurulum ve çalıştırma](#8-kurulum-ve-çalıştırma)
 9. [Kaynaklar](#9-kaynaklar)
+10. [Lisans](#10-lisans)
 
 ---
 
@@ -368,6 +383,54 @@ Yatırım oranının kısmi bağımlılık eğrileri de doğrusal modelle aynı 
 
 `src/` veri hazırlama, model eğitimi, istatistiksel testler ve grafik üretimi için Python kodunu içerir. Ana akış yazılı raporu da üretir. Poster ve düzenlenebilir PowerPoint sunumu, analiz çıktılarını kullanan ayrı komutlarla hazırlanır.
 
+### Depo yapısı
+
+```
+panel-data-convergence/
+├── config/
+│   ├── authors.example.json   kapak bilgileri için örnek
+│   └── visual_theme.json      rapor, sunum ve grafiklerin ortak renk paleti
+├── data/raw/                  PWT 11.0 ve PWT 5 ham verisi
+├── docs/figures/              README grafikleri
+├── slides/build_slides.js     PowerPoint üretimi (PptxGenJS)
+└── src/
+    ├── paths.py               ortak dosya yolları
+    ├── prepare_data.py        beş yıllık dengeli paneller
+    ├── models.py              ekonometri: EKK, FE, RE ve testler
+    ├── ml_models.py           makine öğrenmesi: Random Forest, XGBoost, LightGBM
+    ├── ml_inference.py        makine öğrenmesi: bootstrap, Diebold–Mariano, Holm
+    ├── figures.py             tüm grafikler (makine öğrenmesi: ml_* fonksiyonları)
+    ├── build_report.py        PDF rapor
+    ├── build_poster.py        A0 poster
+    ├── authors.py             kapak bilgilerini okur
+    └── run_all.py             uçtan uca akış
+```
+
+### Makine öğrenmesi kodu
+
+Makine öğrenmesi kodu iki dosyada toplanır. Model tanımları ve hiperparametre ızgaraları `ml_models.py` içindeki `MODELS` sözlüğünde tanımlanır; `figures.py` de modelleri buradan alır.
+
+| Adım | Konum | Ne yapar |
+|---|---|---|
+| Model ve ızgara tanımları | [`src/ml_models.py`](src/ml_models.py#L50-L78) `SEED`, `TASKS`, `MODELS`, `LINEAR` | Tohum ve kat sayıları, iki görevin girdileri, üç algoritmanın sabit ayarları ve arama ızgaraları |
+| Görev verisi | [`task_data`](src/ml_models.py#L88) | Düzey görevi için dönüştürülmemiş girdiler, ülke içi görev için ülke ortalamasından arındırma |
+| Ülke bazlı katlar | [`country_folds`](src/ml_models.py#L98) | 129 ülkeyi `SEED = 42` ile beş dış kata dağıtır |
+| Doğrusal karşılaştırma | [`LinearBenchmark`](src/ml_models.py#L109) | Dönem kuklalı EKK; dengeli panelde, ortalamadan arındırılmış veride FE eğimlerini verir |
+| Hiperparametre araması | [`tuned`](src/ml_models.py#L128) | `GridSearchCV` + `GroupKFold(4)`, RMSE'ye göre seçim |
+| İç içe çapraz doğrulama | [`cross_validate`](src/ml_models.py#L145) | Dış katlarda test tahminleri, kat R² değerleri ve permütasyon önemi |
+| Kısmi bağımlılık | [`curves`](src/ml_models.py#L190), [`full_sample`](src/ml_models.py#L199) | Tam örneklemde yeniden ayarlama, kısmi bağımlılık eğrisi ve eğim özeti |
+| İstatistiksel karşılaştırma | [`compare`](src/ml_inference.py#L55), [`holm`](src/ml_inference.py#L71) (`src/ml_inference.py`) | Küme bootstrap ΔR², kümelenmiş Diebold–Mariano, Holm düzeltmesi |
+| Makine öğrenmesi grafikleri | [`src/figures.py`](src/figures.py#L292) `ml_*` fonksiyonları | 9–21 numaralı grafikler; iki boyutlu kısmi bağımlılık yüzeyi [`ml_interaction_2d`](src/figures.py#L657) içinde |
+
+Tam akış bir kez çalıştıktan sonra makine öğrenmesi adımları ve rapor tek başına yeniden üretilebilir:
+
+```bash
+./.venv/bin/python src/ml_models.py
+./.venv/bin/python src/ml_inference.py
+./.venv/bin/python src/figures.py
+./.venv/bin/python src/build_report.py
+```
+
 ### Akış
 
 ```
@@ -420,7 +483,7 @@ Testlerin bir kısmı (F, Breusch–Pagan, Wooldridge, değiştirilmiş Wald, Pe
 Aşağıdakiler kod çalıştırıldığında oluşur ve depoya eklenmez:
 
 - `data/processed/`: beş yıllık paneller
-- `outputs/tables/`: katsayı, model uyumu, tanımlayıcı istatistik, ülke sabit etkileri ve Türkiye tabloları; makine öğrenmesi için performans (`ml_performance.csv`), değişken önemi (`ml_importance.csv`), kısmi bağımlılık (`ml_partial_dependence.csv`) seçilen hiperparametreler (`ml_hyperparameters.csv`), test tahminleri (`ml_predictions.csv`) istatistiksel karşılaştırma (`ml_inference.csv`) ve bootstrap dağılımı (`ml_bootstrap.csv`) (CSV)
+- `outputs/tables/`: katsayı, model uyumu, tanımlayıcı istatistik, ülke sabit etkileri ve Türkiye tabloları; makine öğrenmesi için performans (`ml_performance.csv`), değişken önemi (`ml_importance.csv`), kısmi bağımlılık (`ml_partial_dependence.csv`), seçilen hiperparametreler (`ml_hyperparameters.csv`), test tahminleri (`ml_predictions.csv`), istatistiksel karşılaştırma (`ml_inference.csv`) ve bootstrap dağılımı (`ml_bootstrap.csv`) (CSV)
 - `outputs/figures/`: grafikler (PNG)
 - `outputs/results.json`: ekonometrik sonuçlar, test skorları, kat bazında seçilen hiperparametreler ve kısmi bağımlılık eğimleri
 - `report/panel_data_report.pdf`: yazılı rapor
@@ -477,6 +540,10 @@ macOS'ta XGBoost veya LightGBM yüklenirken OpenMP hatası alınırsa Homebrew i
 ```
 
 İşlem bittiğinde terminalde `Done. Outputs:` satırı görünür. Beş yıllık paneller `data/processed/`, sonuç tabloları `outputs/tables/`, grafikler `outputs/figures/` altında oluşur. Birleşik sayısal sonuçlar `outputs/results.json`, yazılı rapor `report/panel_data_report.pdf` dosyasındadır. Çalışma süresi donanıma ve hiperparametre aramasına bağlıdır.
+
+### Yeniden üretilebilirlik
+
+Katlar, ağaç modelleri, permütasyonlar ve bootstrap çekilişleri sabit tohumla (`SEED = 42`) çalışır. Üç ağaç modeli de tek iş parçacığıyla (`n_jobs=1`), LightGBM ayrıca `deterministic=True` ile eğitilir; paralellik yalnızca hiperparametre araması ve permütasyon önemi düzeyindedir. Depodan yeni klonlanan bir kopyada yapılan çalıştırma, yukarıdaki paket sürümleriyle bütün tabloları, `results.json` dosyasını ve grafikleri bayt düzeyinde aynı üretir. Farklı scikit-learn, XGBoost veya LightGBM sürümlerinde seçilen hiperparametreler ve makine öğrenmesi skorları küçük ölçüde değişebilir; ekonometrik sonuçlar etkilenmez.
 
 ### PowerPoint üretimi
 
@@ -545,3 +612,9 @@ Rapor, sunum ve poster kırık beyaz zemin tonları ve koyu başlıklarla aynı 
 - Summers, R. ve Heston, A. (1991). The Penn World Table (Mark 5). *Quarterly Journal of Economics*, 106(2).
 - Varma, S. ve Simon, R. (2006). Bias in error estimation when using cross-validation for model selection. *BMC Bioinformatics*, 7.
 - Wooldridge, J. M. (2010). *Econometric Analysis of Cross Section and Panel Data* (2. baskı). MIT Press.
+
+---
+
+## 10. Lisans
+
+Kod [MIT lisansı](LICENSE) ile dağıtılır. `data/raw/` altındaki veriler kendi kaynaklarının koşullarına tabidir: PWT 11.0 için Groningen Growth and Development Centre, PWT 5 için Summers ve Heston (1991) ile R `plm` paketi. Veriyi kullanırken bu kaynaklara atıf yapın.
