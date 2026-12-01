@@ -15,13 +15,12 @@ matplotlib.use("Agg")
 import matplotlib.pyplot as plt
 import numpy as np
 import pandas as pd
-from lightgbm import LGBMRegressor
 from matplotlib.colors import LinearSegmentedColormap, TwoSlopeNorm, to_rgba
 from matplotlib.ticker import FuncFormatter
-from sklearn.ensemble import RandomForestRegressor
+from sklearn.base import clone
 from sklearn.inspection import partial_dependence
-from xgboost import XGBRegressor
 
+from ml_models import MODELS, task_data
 from paths import FIGURES, PROCESSED, RAW, RESULTS, ROOT, TABLES
 
 RESULT = json.loads(RESULTS.read_text(encoding="utf-8"))
@@ -657,23 +656,10 @@ def ml_turkey_comparison(predictions: pd.DataFrame) -> None:
 
 def ml_interaction_2d(df: pd.DataFrame) -> None:
     """2D partial dependence of within-country growth on initial income and investment."""
-    tv = ["ln_gdp0", "investment", "pop_growth", "ln_hc0"]
-    ordered = df.sort_values(["country", "period"]).reset_index(drop=True)
-    x = ordered[tv + ["period"]].copy()
-    x[tv] = x[tv] - ordered.groupby("country")[tv].transform("mean")
-    y = ordered["growth"] - ordered.groupby("country")["growth"].transform("mean")
-
+    x, y = task_data(df.sort_values(["country", "period"]).reset_index(drop=True), "within")
+    # Refit with the hyperparameters selected on the full sample in ml_models.py
     params = RESULT["pwt11"]["ml"]["tasks"]["within"]["parameters"]
-    seed = RESULT["pwt11"]["ml"]["seed"]
-    estimators = {
-        "random_forest": RandomForestRegressor(n_estimators=500, random_state=seed, n_jobs=1,
-                                               **params["random_forest"]),
-        "xgboost": XGBRegressor(subsample=0.8, colsample_bytree=0.8, tree_method="hist",
-                                random_state=seed, n_jobs=1, **params["xgboost"]),
-        "lightgbm": LGBMRegressor(subsample=0.8, subsample_freq=1, colsample_bytree=0.8,
-                                  random_state=seed, deterministic=True, force_row_wise=True,
-                                  n_jobs=1, verbose=-1, **params["lightgbm"]),
-    }
+    estimators = {name: clone(MODELS[name][0]).set_params(**params[name]) for name in ML_MODELS}
 
     surfaces = {}
     for name, est in estimators.items():
