@@ -920,7 +920,7 @@ const INF = Object.fromEntries(RESULT.pwt11.ml_inference.rows.map((r) => [`${r.t
     { x: ML + 0.3, y: 6.12, w: CW - 0.6, h: 0.8, fontSize: 15.5, color: WHITE, valign: "middle" });
 }
 
-// ================================================================= 31. MACHINE LEARNING: FEATURE IMPORTANCE
+// ================================================================= 33. MACHINE LEARNING: FEATURE IMPORTANCE
 {
   const s = pres.addSlide({ masterName: "CONTENT", sectionTitle: "Makine öğrenmesi" });
   slideHeader(s, "Makine öğrenmesi");
@@ -994,7 +994,7 @@ const INF = Object.fromEntries(RESULT.pwt11.ml_inference.rows.map((r) => [`${r.t
     { x: ML + 0.3, y: 6.12, w: CW - 0.6, h: 0.8, fontSize: 15, color: WHITE, valign: "middle" });
 }
 
-// ================================================================= 33. TURKEY
+// ================================================================= 37. TURKEY
 {
   pres.addSection({ title: "Türkiye ve sonuç" });
   const s = pres.addSlide({ masterName: "CONTENT", sectionTitle: "Türkiye ve sonuç" });
@@ -1015,7 +1015,7 @@ const INF = Object.fromEntries(RESULT.pwt11.ml_inference.rows.map((r) => [`${r.t
   ], { fontSize: 15 }, { ...BULLET, paraSpaceAfter: 11 }), { x: 9.05, y: 1.8, w: 3.5, h: 5.0 });
 }
 
-// ================================================================= 34. LIMITATIONS
+// ================================================================= 38. LIMITATIONS
 {
   const s = pres.addSlide({ masterName: "CONTENT", sectionTitle: "Türkiye ve sonuç" });
   slideHeader(s,"Sonuç");
@@ -1036,7 +1036,7 @@ const INF = Object.fromEntries(RESULT.pwt11.ml_inference.rows.map((r) => [`${r.t
   });
 }
 
-// ================================================================= 35. CONCLUSION
+// ================================================================= 39. CONCLUSION
 {
   const s = pres.addSlide({ masterName: "CONTENT", sectionTitle: "Türkiye ve sonuç" });
   slideHeader(s,"Sonuç");
@@ -1061,7 +1061,7 @@ const INF = Object.fromEntries(RESULT.pwt11.ml_inference.rows.map((r) => [`${r.t
   });
 }
 
-// ================================================================= 36. REFERENCES
+// ================================================================= 40. REFERENCES
 {
   const s = pres.addSlide({ masterName: "CONTENT", sectionTitle: "Türkiye ve sonuç" });
   slideHeader(s,"Sonuç");
@@ -1093,7 +1093,7 @@ const INF = Object.fromEntries(RESULT.pwt11.ml_inference.rows.map((r) => [`${r.t
   text(s, paragraphs(right, { fontSize: 13 }, { paraSpaceAfter: 6 }), { x: ML + w + 0.233 + 0.25, y: 1.8, w: w - 0.5, h: 5.0 });
 }
 
-// ================================================================= 37. REFERENCES (MACHINE LEARNING)
+// ================================================================= 41. REFERENCES (MACHINE LEARNING)
 {
   const s = pres.addSlide({ masterName: "CONTENT", sectionTitle: "Türkiye ve sonuç" });
   slideHeader(s, "Sonuç");
@@ -1114,7 +1114,7 @@ const INF = Object.fromEntries(RESULT.pwt11.ml_inference.rows.map((r) => [`${r.t
   text(s, paragraphs(refs, { fontSize: 15 }, { paraSpaceAfter: 10 }), { x: ML + 0.3, y: 1.85, w: CW - 0.6, h: 4.85 });
 }
 
-// ================================================================= 38. CLOSING
+// ================================================================= 42. CLOSING
 {
   const s = pres.addSlide({ masterName: "COVER", sectionTitle: "Türkiye ve sonuç" });
   text(s, "Teşekkürler", { x: ML, y: 2.3, w: 6.6, h: 1.4, fontFace: HEAD, fontSize: 60, bold: true, valign: "middle" });
