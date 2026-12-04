@@ -149,6 +149,8 @@ def cross_validate(df: pd.DataFrame, task: str) -> dict:
     names = [LINEAR[task]] + list(MODELS)
     predictions = {n: np.zeros(len(y)) for n in names}
     fold_r2 = {n: [] for n in names}
+    # In-sample fit on the training countries of each outer fold, to compare with the test scores
+    train_scores = {n: [] for n in names}
     importance = {n: [] for n in MODELS}
     chosen = {n: [] for n in MODELS}
 
@@ -166,6 +168,7 @@ def cross_validate(df: pd.DataFrame, task: str) -> dict:
                 model = LinearBenchmark().fit(x[train], y[train])
             predictions[name][test] = model.predict(x[test])
             fold_r2[name].append(r2_score(y[test], predictions[name][test]))
+            train_scores[name].append(scores(y[train].to_numpy(), model.predict(x[train])))
 
     performance = {}
     for name in names:
@@ -173,6 +176,10 @@ def cross_validate(df: pd.DataFrame, task: str) -> dict:
         performance[name]["r2_fold_mean"] = float(np.mean(fold_r2[name]))
         performance[name]["r2_fold_sd"] = float(np.std(fold_r2[name], ddof=1))
         performance[name]["r2_folds"] = [float(v) for v in fold_r2[name]]
+        # Training sets overlap across folds, so their scores are averaged rather than pooled
+        for metric in ["rmse", "mae", "r2"]:
+            performance[name][f"train_{metric}"] = float(np.mean([s[metric] for s in train_scores[name]]))
+        performance[name]["train_r2_folds"] = [s["r2"] for s in train_scores[name]]
     return {
         "performance": performance,
         "importance": {n: dict(zip(x.columns, np.mean(v, axis=0).astype(float))) for n, v in importance.items()},
@@ -231,7 +238,8 @@ def main() -> None:
                                                "fold": cv["folds"], "y": cv["target"],
                                                **{n: v for n, v in cv["predictions"].items()}}))
         for name, p in cv["performance"].items():
-            performance_rows.append({"task": task, "model": name, **{k: v for k, v in p.items() if k != "r2_folds"}})
+            performance_rows.append({"task": task, "model": name,
+                                     **{k: v for k, v in p.items() if not k.endswith("r2_folds")}})
         for name, values in cv["importance"].items():
             for feature, value in values.items():
                 importance_rows.append({"task": task, "model": name, "feature": feature, "importance": value,
@@ -241,7 +249,8 @@ def main() -> None:
             for feature, c in features.items():
                 pd_rows += [{"task": task, "model": name, "feature": feature, "x": a, "y": b}
                             for a, b in zip(c["x"], c["y"])]
-        print(pd.DataFrame(cv["performance"]).T[["rmse", "mae", "r2", "r2_fold_mean", "r2_fold_sd"]].round(3))
+        print(pd.DataFrame(cv["performance"]).T[["train_rmse", "train_r2", "rmse", "mae", "r2", "r2_fold_mean",
+                                                 "r2_fold_sd"]].round(3))
         print("ln_gdp0 slope:", {"linear": round(full["linear_slopes"]["ln_gdp0"], 3),
                                  **{n: round(c["ln_gdp0"]["slope"], 3) for n, c in full["partial_dependence"].items()}})
 
