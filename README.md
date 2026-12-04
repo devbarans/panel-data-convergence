@@ -301,6 +301,24 @@ XGBoost ve LightGBM'de satır ve değişken alt örnekleme oranı 0,8'dir. Kat b
 
 Ortalama mutlak hata (MAE) açısından da ülke içi görevde Random Forest (`1,737`), XGBoost (`1,763`) ve LightGBM (`1,769`), doğrusal FE modelinin (`1,816`) altında kalır; ancak RMSE'deki %95 küme bootstrap aralıkları modeller arasında geniş ölçüde örtüşür.
 
+#### Eğitim ve test başarısı
+
+Her dış katta iç doğrulamayla seçilen model, kendi eğitim ülkelerinde (103–104 ülke) de tahmin edilir. Eğitim kümeleri katlar arasında çakıştığı için eğitim skorları birleştirilmez, beş katın ortalaması alınır.
+
+| Model | Düzey R² (eğitim / test) | Düzey RMSE (eğitim / test) | Ülke içi R² (eğitim / test) | Ülke içi RMSE (eğitim / test) |
+|---|---:|---:|---:|---:|
+| Doğrusal (havuzlanmış EKK / ülke içi EKK) | 0,159 / 0,116 | 3,088 / 3,167 | 0,212 / 0,158 | 2,625 / 2,715 |
+| **Random Forest** | 0,523 / **0,146** | 2,264 / **3,113** | 0,657 / **0,214** | 1,625 / **2,625** |
+| XGBoost | 0,430 / 0,097 | 2,531 / 3,202 | 0,555 / 0,185 | 1,971 / 2,672 |
+| LightGBM | 0,404 / 0,135 | 2,598 / 3,134 | 0,449 / 0,202 | 2,185 / 2,645 |
+
+*Eğitim: beş dış katın eğitim ülkelerindeki skorların ortalaması. Test: yukarıdaki tablodaki birleştirilmiş test tahminleri. RMSE yüzde puan cinsindendir.*
+
+- **Doğrusal model.** Eğitim ile test arasındaki fark küçüktür (ülke içi R² 0,212 → 0,158).
+- **Ağaç modelleri.** Eğitim ülkelerine çok daha sıkı uyar. Ülke içi görevde eğitim R²'si 0,45–0,66, test R²'si 0,18–0,21'dir. Aradaki fark, eğitim verisindeki başarının bir kısmının yeni ülkelere taşınmadığını gösterir.
+- **Testte sonuç.** Bu farka rağmen üç ağaç modeli de ülke içi görevde testte doğrusal modelin önündedir. Model karşılaştırmaları bu nedenle yalnızca test ülkelerinde yapılır.
+- **Katlara göre değişim.** Random Forest'ın ülke içi eğitim R²'si katlara göre 0,39 ile 0,90 arasında değişir. Yaprak başına en az bir gözlemin (`min_samples_leaf = 1`) seçildiği iki katta ağaçlar eğitim verisine neredeyse tam uyar. Kat bazında değerler `outputs/results.json` içindeki `train_r2_folds` alanında yer alır.
+
 ### 5.4. İstatistiksel karşılaştırma
 
 Model farklarının, test ülkelerinin seçiminden doğan şansla açıklanıp açıklanamayacağı `src/ml_inference.py` ile sınanır. Girdi, ülkeler dışarıda bırakılarak üretilen test tahminleridir (`outputs/tables/ml_predictions.csv`).
@@ -417,8 +435,8 @@ Makine öğrenmesi kodu iki dosyada toplanır. Model tanımları ve hiperparamet
 | Ülke bazlı katlar | [`country_folds`](src/ml_models.py#L98) | 129 ülkeyi `SEED = 42` ile beş dış kata dağıtır |
 | Doğrusal karşılaştırma | [`LinearBenchmark`](src/ml_models.py#L109) | Dönem kuklalı EKK; dengeli panelde, ortalamadan arındırılmış veride FE eğimlerini verir |
 | Hiperparametre araması | [`tuned`](src/ml_models.py#L128) | `GridSearchCV` + `GroupKFold(4)`, RMSE'ye göre seçim |
-| İç içe çapraz doğrulama | [`cross_validate`](src/ml_models.py#L145) | Dış katlarda test tahminleri, kat R² değerleri ve permütasyon önemi |
-| Kısmi bağımlılık | [`curves`](src/ml_models.py#L190), [`full_sample`](src/ml_models.py#L199) | Tam örneklemde yeniden ayarlama, kısmi bağımlılık eğrisi ve eğim özeti |
+| İç içe çapraz doğrulama | [`cross_validate`](src/ml_models.py#L145) | Dış katlarda test tahminleri, kat R² değerleri, eğitim skorları ve permütasyon önemi |
+| Kısmi bağımlılık | [`curves`](src/ml_models.py#L197), [`full_sample`](src/ml_models.py#L206) | Tam örneklemde yeniden ayarlama, kısmi bağımlılık eğrisi ve eğim özeti |
 | İstatistiksel karşılaştırma | [`compare`](src/ml_inference.py#L55), [`holm`](src/ml_inference.py#L71) (`src/ml_inference.py`) | Küme bootstrap ΔR², kümelenmiş Diebold–Mariano, Holm düzeltmesi |
 | Makine öğrenmesi grafikleri | [`src/figures.py`](src/figures.py#L292) `ml_*` fonksiyonları | 9–21 numaralı grafikler; iki boyutlu kısmi bağımlılık yüzeyi [`ml_interaction_2d`](src/figures.py#L657) içinde |
 
@@ -483,7 +501,7 @@ Testlerin bir kısmı (F, Breusch–Pagan, Wooldridge, değiştirilmiş Wald, Pe
 Aşağıdakiler kod çalıştırıldığında oluşur ve depoya eklenmez:
 
 - `data/processed/`: beş yıllık paneller
-- `outputs/tables/`: katsayı, model uyumu, tanımlayıcı istatistik, ülke sabit etkileri ve Türkiye tabloları; makine öğrenmesi için performans (`ml_performance.csv`), değişken önemi (`ml_importance.csv`), kısmi bağımlılık (`ml_partial_dependence.csv`), seçilen hiperparametreler (`ml_hyperparameters.csv`), test tahminleri (`ml_predictions.csv`), istatistiksel karşılaştırma (`ml_inference.csv`) ve bootstrap dağılımı (`ml_bootstrap.csv`) (CSV)
+- `outputs/tables/`: katsayı, model uyumu, tanımlayıcı istatistik, ülke sabit etkileri ve Türkiye tabloları; makine öğrenmesi için eğitim ve test performansı (`ml_performance.csv`), değişken önemi (`ml_importance.csv`), kısmi bağımlılık (`ml_partial_dependence.csv`), seçilen hiperparametreler (`ml_hyperparameters.csv`), test tahminleri (`ml_predictions.csv`), istatistiksel karşılaştırma (`ml_inference.csv`) ve bootstrap dağılımı (`ml_bootstrap.csv`) (CSV)
 - `outputs/figures/`: grafikler (PNG)
 - `outputs/results.json`: ekonometrik sonuçlar, test skorları, kat bazında seçilen hiperparametreler ve kısmi bağımlılık eğimleri
 - `report/panel_data_report.pdf`: yazılı rapor
