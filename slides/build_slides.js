@@ -283,8 +283,8 @@ const wins = (task, model) => perf(task, model).r2_folds.filter((r2, k) => r2 > 
     ["Modeller ve testler", "Havuzlanmış EKK, sabit ve rassal etkiler; F, LM, Hausman, Mundlak (slayt 7–11)"],
     ["Uygulama", "PWT 11.0, tahminler ve model seçimi (slayt 12–18)"],
     ["Güncel tartışma", "Yakınsama literatürü, 1991 ve 2025 verisi, T'nin etkisi (slayt 19–21)"],
-    ["Makine öğrenmesi", "Random Forest, XGBoost ve LightGBM. Model grafikleri, hata ve etkileşim analizi (slayt 22–36)"],
-    ["Türkiye ve sonuç", "Türkiye, sınırlılıklar ve çıkarımlar (slayt 37–39)"],
+    ["Makine öğrenmesi", "Random Forest, XGBoost ve LightGBM. Model grafikleri, hata ve etkileşim analizi (slayt 22–37)"],
+    ["Türkiye ve sonuç", "Türkiye, sınırlılıklar ve çıkarımlar (slayt 38–40)"],
   ];
   const w = 5.95, h = 1.5, gap = 0.233;
   items.forEach((item, i) => {
@@ -843,7 +843,41 @@ const wins = (task, model) => perf(task, model).r2_folds.filter((r2, k) => r2 > 
     { x: ML, y: 6.2, w: CW, h: 0.57, fontSize: 19, color: DARK });
 }
 
-// ================================================================= 28. MACHINE LEARNING: RMSE AND MAE
+// ================================================================= 28. MACHINE LEARNING: TRAINING VS TEST
+{
+  const s = pres.addSlide({ masterName: "CONTENT", sectionTitle: "Makine öğrenmesi" });
+  slideHeader(s, "Makine öğrenmesi");
+  title(s, "Eğitim ve test başarısı");
+  text(s, `**Eğitim:** modelin eğitildiği ülkelerdeki uyum (${S.ml.outer_folds} katın ortalaması)   ·   **Test:** eğitimde hiç kullanılmayan ülkeler`,
+    { x: ML, y: 1.58, w: CW, h: 0.5, fontSize: 17, color: DARK });
+  const w = 5.92, gap = CW - 2 * w;
+  [["level", "Düzey görevi"], ["within", "Ülke içi görevi"]].forEach(([task, label], i) => {
+    const x = ML + i * (w + gap);
+    text(s, label, { x, y: 2.17, w, h: 0.4, fontSize: 19, bold: true, fontFace: HEAD });
+    const rows = [["Model", "Eğitim\nR²", "Test\nR²", "Eğitim\nRMSE", "Test\nRMSE"]];
+    [LINEAR[task], ...ML_KEYS].forEach((key) => {
+      const p = perf(task, key);
+      const label = key in ML_NAMES
+        ? [{ text: ML_NAMES[key], options: { bold: true, color: pptColor(THEME.models[key]) } }]
+        : "Doğrusal EKK";
+      rows.push([label, num(p.train_r2, 3), `**${num(p.r2, 3)}**`, num(p.train_rmse, 3), `**${num(p.rmse, 3)}**`]);
+    });
+    table(s, rows, { x, y: 2.62, w, colW: [1.84, 1.02, 1.02, 1.02, 1.02],
+      rowH: [0.7, 0.56, 0.56, 0.56, 0.56], fontSize: 16,
+      boldFirstColumn: true, align: ["left", "center", "center", "center", "center"] });
+  });
+  text(s, `RMSE yüzde puan cinsindendir. Test değerleri önceki slayttaki ${thousands(OBS)} birleştirilmiş test tahminine aittir.`,
+    { x: ML, y: 5.66, w: CW, h: 0.36, fontSize: 14, color: MID });
+  const range = (values) => `${num(Math.min(...values), 2)}–${num(Math.max(...values), 2)}`;
+  const trees = ML_KEYS.map((key) => perf("within", key));
+  const fe = perf("within", LINEAR.within);
+  const treesAhead = trees.every((p) => p.r2 > fe.r2);
+  card(s, ML, 6.12, CW, 0.8, { fill: INK, line: INK });
+  text(s, `**Ülke içi:** ağaç modellerinde eğitim R² ${range(trees.map((p) => p.train_r2))}, test R² ${range(trees.map((p) => p.r2))}; EKK'de ${num(fe.train_r2, 2)} → ${num(fe.r2, 2)}. Ağaçlar eğitim verisine daha sıkı uyuyor${treesAhead ? ", ancak testte yine EKK'nin önünde" : ""}.`,
+    { x: ML + 0.3, y: 6.12, w: CW - 0.6, h: 0.8, fontSize: 16, color: WHITE, valign: "middle" });
+}
+
+// ================================================================= 29. MACHINE LEARNING: RMSE AND MAE
 const INF = Object.fromEntries(RESULT.pwt11.ml_inference.rows.map((r) => [`${r.task}:${r.model}`, r]));
 {
   const s = pres.addSlide({ masterName: "CONTENT", sectionTitle: "Makine öğrenmesi" });
@@ -858,7 +892,7 @@ const INF = Object.fromEntries(RESULT.pwt11.ml_inference.rows.map((r) => [`${r.t
     { x: ML + 0.3, y: 6.12, w: CW - 0.6, h: 0.8, fontSize: 15.5, color: WHITE, valign: "middle" });
 }
 
-// ================================================================= 29. MACHINE LEARNING: STATISTICAL TEST
+// ================================================================= 30. MACHINE LEARNING: STATISTICAL TEST
 {
   const s = pres.addSlide({ masterName: "CONTENT", sectionTitle: "Makine öğrenmesi" });
   slideHeader(s, "Makine öğrenmesi");
@@ -870,7 +904,7 @@ const INF = Object.fromEntries(RESULT.pwt11.ml_inference.rows.map((r) => [`${r.t
     { x: ML + 0.3, y: 6.12, w: CW - 0.6, h: 0.8, fontSize: 16, color: WHITE, valign: "middle" });
 }
 
-// ================================================================= 30. MACHINE LEARNING: FOLD-LEVEL COMPARISON
+// ================================================================= 31. MACHINE LEARNING: FOLD-LEVEL COMPARISON
 {
   const s = pres.addSlide({ masterName: "CONTENT", sectionTitle: "Makine öğrenmesi" });
   slideHeader(s, "Makine öğrenmesi");
@@ -895,7 +929,7 @@ const INF = Object.fromEntries(RESULT.pwt11.ml_inference.rows.map((r) => [`${r.t
   });
 }
 
-// ================================================================= 31. MACHINE LEARNING: ERRORS BY OBSERVED GROWTH
+// ================================================================= 32. MACHINE LEARNING: ERRORS BY OBSERVED GROWTH
 {
   const s = pres.addSlide({ masterName: "CONTENT", sectionTitle: "Makine öğrenmesi" });
   slideHeader(s, "Makine öğrenmesi");
@@ -908,7 +942,7 @@ const INF = Object.fromEntries(RESULT.pwt11.ml_inference.rows.map((r) => [`${r.t
     { x: ML, y: 6.21, w: CW, h: 0.66, fontSize: 18, bold: true, color: DARK });
 }
 
-// ================================================================= 32. MACHINE LEARNING: TURKEY MODEL COMPARISON
+// ================================================================= 33. MACHINE LEARNING: TURKEY MODEL COMPARISON
 {
   const s = pres.addSlide({ masterName: "CONTENT", sectionTitle: "Makine öğrenmesi" });
   slideHeader(s, "Makine öğrenmesi");
@@ -920,7 +954,7 @@ const INF = Object.fromEntries(RESULT.pwt11.ml_inference.rows.map((r) => [`${r.t
     { x: ML + 0.3, y: 6.12, w: CW - 0.6, h: 0.8, fontSize: 15.5, color: WHITE, valign: "middle" });
 }
 
-// ================================================================= 33. MACHINE LEARNING: FEATURE IMPORTANCE
+// ================================================================= 34. MACHINE LEARNING: FEATURE IMPORTANCE
 {
   const s = pres.addSlide({ masterName: "CONTENT", sectionTitle: "Makine öğrenmesi" });
   slideHeader(s, "Makine öğrenmesi");
@@ -941,7 +975,7 @@ const INF = Object.fromEntries(RESULT.pwt11.ml_inference.rows.map((r) => [`${r.t
   text(s, "Test ülkelerinde başlangıç geliri karıştırıldığında ülke içi tahmin hatası üç modelde de en çok artıyor. Bu ölçü modellerin girdiye ne kadar dayandığını gösterir.", { x: ML + 0.3, y: 5.6, w: 7.6, h: 1.3, fontSize: 16, color: WHITE, valign: "middle" });
 }
 
-// ================================================================= 34. MACHINE LEARNING: PARTIAL DEPENDENCE (INITIAL INCOME)
+// ================================================================= 35. MACHINE LEARNING: PARTIAL DEPENDENCE (INITIAL INCOME)
 {
   const s = pres.addSlide({ masterName: "CONTENT", sectionTitle: "Makine öğrenmesi" });
   slideHeader(s, "Makine öğrenmesi");
@@ -961,7 +995,7 @@ const INF = Object.fromEntries(RESULT.pwt11.ml_inference.rows.map((r) => [`${r.t
   text(s, "Üç ağaç modelinde de başlangıç geliri aynı ızgarada değiştirilip tahminler tüm örneklem üzerinde ortalandı. Tablodaki ağaç eğimleri bu eğrilere uydurulan doğrulardan geliyor.", { x: ML + 0.3, y: 5.6, w: 7.6, h: 1.3, fontSize: 15, color: WHITE, valign: "middle" });
 }
 
-// ================================================================= 35. MACHINE LEARNING: PARTIAL DEPENDENCE (INVESTMENT)
+// ================================================================= 36. MACHINE LEARNING: PARTIAL DEPENDENCE (INVESTMENT)
 {
   const s = pres.addSlide({ masterName: "CONTENT", sectionTitle: "Makine öğrenmesi" });
   slideHeader(s, "Makine öğrenmesi");
@@ -982,7 +1016,7 @@ const INF = Object.fromEntries(RESULT.pwt11.ml_inference.rows.map((r) => [`${r.t
   text(s, "Yatırım oranı tek başına doğrusal eğime yakın bir artış gösteriyor. Peki başlangıç geliri ile birlikte nasıl etkileşiyor? Sonraki slayt iki değişkenli ortak etkiyi inceliyor.", { x: ML + 0.3, y: 5.6, w: 7.6, h: 1.3, fontSize: 15, color: WHITE, valign: "middle" });
 }
 
-// ================================================================= 36. MACHINE LEARNING: 2D INTERACTION
+// ================================================================= 37. MACHINE LEARNING: 2D INTERACTION
 {
   const s = pres.addSlide({ masterName: "CONTENT", sectionTitle: "Makine öğrenmesi" });
   slideHeader(s, "Makine öğrenmesi");
@@ -994,7 +1028,7 @@ const INF = Object.fromEntries(RESULT.pwt11.ml_inference.rows.map((r) => [`${r.t
     { x: ML + 0.3, y: 6.12, w: CW - 0.6, h: 0.8, fontSize: 15, color: WHITE, valign: "middle" });
 }
 
-// ================================================================= 37. TURKEY
+// ================================================================= 38. TURKEY
 {
   pres.addSection({ title: "Türkiye ve sonuç" });
   const s = pres.addSlide({ masterName: "CONTENT", sectionTitle: "Türkiye ve sonuç" });
@@ -1015,7 +1049,7 @@ const INF = Object.fromEntries(RESULT.pwt11.ml_inference.rows.map((r) => [`${r.t
   ], { fontSize: 15 }, { ...BULLET, paraSpaceAfter: 11 }), { x: 9.05, y: 1.8, w: 3.5, h: 5.0 });
 }
 
-// ================================================================= 38. LIMITATIONS
+// ================================================================= 39. LIMITATIONS
 {
   const s = pres.addSlide({ masterName: "CONTENT", sectionTitle: "Türkiye ve sonuç" });
   slideHeader(s,"Sonuç");
@@ -1036,7 +1070,7 @@ const INF = Object.fromEntries(RESULT.pwt11.ml_inference.rows.map((r) => [`${r.t
   });
 }
 
-// ================================================================= 39. CONCLUSION
+// ================================================================= 40. CONCLUSION
 {
   const s = pres.addSlide({ masterName: "CONTENT", sectionTitle: "Türkiye ve sonuç" });
   slideHeader(s,"Sonuç");
@@ -1061,7 +1095,7 @@ const INF = Object.fromEntries(RESULT.pwt11.ml_inference.rows.map((r) => [`${r.t
   });
 }
 
-// ================================================================= 40. REFERENCES
+// ================================================================= 41. REFERENCES
 {
   const s = pres.addSlide({ masterName: "CONTENT", sectionTitle: "Türkiye ve sonuç" });
   slideHeader(s,"Sonuç");
@@ -1093,7 +1127,7 @@ const INF = Object.fromEntries(RESULT.pwt11.ml_inference.rows.map((r) => [`${r.t
   text(s, paragraphs(right, { fontSize: 13 }, { paraSpaceAfter: 6 }), { x: ML + w + 0.233 + 0.25, y: 1.8, w: w - 0.5, h: 5.0 });
 }
 
-// ================================================================= 41. REFERENCES (MACHINE LEARNING)
+// ================================================================= 42. REFERENCES (MACHINE LEARNING)
 {
   const s = pres.addSlide({ masterName: "CONTENT", sectionTitle: "Türkiye ve sonuç" });
   slideHeader(s, "Sonuç");
@@ -1114,7 +1148,7 @@ const INF = Object.fromEntries(RESULT.pwt11.ml_inference.rows.map((r) => [`${r.t
   text(s, paragraphs(refs, { fontSize: 15 }, { paraSpaceAfter: 10 }), { x: ML + 0.3, y: 1.85, w: CW - 0.6, h: 4.85 });
 }
 
-// ================================================================= 42. CLOSING
+// ================================================================= 43. CLOSING
 {
   const s = pres.addSlide({ masterName: "COVER", sectionTitle: "Türkiye ve sonuç" });
   text(s, "Teşekkürler", { x: ML, y: 2.3, w: 6.6, h: 1.4, fontFace: HEAD, fontSize: 60, bold: true, valign: "middle" });
